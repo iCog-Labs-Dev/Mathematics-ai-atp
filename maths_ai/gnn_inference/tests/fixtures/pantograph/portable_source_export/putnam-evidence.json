@@ -1,0 +1,17 @@
+{
+  "revision": "8aaccf8c40e0db1e69a3c808166d9d09b0109703",
+  "source_sha256": {
+    "putnam_1997_b5": "674f6ebdcd16d0fe746d2ebeac44044a6a7d71615fd70ec637560167b657118a",
+    "putnam_2008_b6": "83cd409b53ea220efc785f42e35ed91bf37c674ef8a6a19cf6fdd7d2212fb46f",
+    "putnam_1963_a3": "8f6056b9a4e66ab1d6b93bcee9cef9369d19bae1d07cc9fc8bb3ec4cd6454396",
+    "putnam_1962_a1": "b8a0456f580c6d883eb7780d079957b3897be88b7b2e18c1146c61c0199cbc13",
+    "putnam_1988_b1": "60ee169fb01217b213cb9c00534ccc1551d2036e8b673fbf019f7b6317e38395"
+  },
+  "accepted": {
+    "putnam_1997_b5": {"absent_source_helper": "tetration"},
+    "putnam_2008_b6": {"absent_source_helper": "klimited"},
+    "putnam_1962_a1": {},
+    "putnam_1988_b1": {}
+  },
+  "rejected": {"putnam_1963_a3": "input:unsupported-context"}
+}

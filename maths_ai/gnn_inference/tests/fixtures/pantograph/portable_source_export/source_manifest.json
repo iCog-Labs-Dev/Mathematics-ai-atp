@@ -1,0 +1,52 @@
+{
+  "target_base_commit": "a47dcca080c0fad5705a38aba54cca5296e34317",
+  "client_commit": "2b3265083908b2d1e1e1c5698570d94bfb51c56c",
+  "candidate_repl_repository": "https://github.com/nolawimerkebe-ai/Pantograph-fork",
+  "candidate_repl_commit": "f64d84e46927731d6ac2a77d0dc7ba531ccd66d1",
+  "candidate_repl_sha256": "9837e826676f5663ec42a524f3d85dc533c8c5bec147fcf3f6dc64084957402d",
+  "upstream_repl_pr": "https://github.com/123nol/Pantograph/pull/5",
+  "released_repl_commit": null,
+  "released_repl_sha256": null,
+  "sources": [
+    {
+      "path": "docker/Dockerfile",
+      "target_base_sha256": "cd40818c23fcbd867814a801d92ab971bf03a415ae57fbc525e167aec8754434",
+      "sha256": "9b3951af1c0b14cf8a334e36e38276c0bf4d82d6bbe8e7469e0a8603329aab09"
+    },
+    {
+      "path": "maths_ai/gnn_inference/docs/pantograph_portable_source_integration.md",
+      "target_base_sha256": null,
+      "sha256": "93e7b20e9e9889acbc1df3b9b9e858cbde605f9da0bb8e8dcd2e6af26df04ac9"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/conftest.py",
+      "target_base_sha256": "9147d7ab8c217aa1421561c20e999078f8a1b92eee82a8cb8fb4dfcda0363c87",
+      "sha256": "2a9505c4cb9264700ba3dd14510de30dd16710d0ad7bfa3c13f2dcb1f7c3abeb"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_owned_client_migration.py",
+      "target_base_sha256": "ff8d81691d4ed002fd60c08b4f6358539fc203871b290c5932da028077aa311a",
+      "sha256": "022445b01384407f31f96b83bd60e9d011c2f2a4dab725f15daaa862162c79d5"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_portable_source_export_live.py",
+      "target_base_sha256": null,
+      "sha256": "c44ace6dbecfe6ea896f0dc2af72bda0a544a36945d4b45be6e3ecde8796cd49"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/fixtures/pantograph/portable_source_export/Portable.lean",
+      "target_base_sha256": null,
+      "sha256": "237fa33ea9729b4e924263a81bb9f197227a1a7aa33534fa9e8deab894a4d01e"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/fixtures/pantograph/portable_source_export/putnam-evidence.json",
+      "target_base_sha256": null,
+      "sha256": "d3ebd10dc3684841b203c92ff7fcd396252b35faabab621adeec1743aee8d7df"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/fixtures/pantograph/portable_source_export/putnam-selection.json",
+      "target_base_sha256": null,
+      "sha256": "cf34fadd5624e7b8b50e72b01ff2a029d51077e764793680386108696d679817"
+    }
+  ]
+}
