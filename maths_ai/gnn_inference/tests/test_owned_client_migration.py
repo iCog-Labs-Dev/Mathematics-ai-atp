@@ -505,16 +505,13 @@ def test_port_sources_match_the_recorded_lineage_and_current_adaptations():
             assert entry["target_base_sha256"] == expected[entry["path"]], entry["path"]
         expected[entry["path"]] = entry["sha256"]
 
-    # A candidate build may be exercised before release but must never become
-    # the Docker default. An upstream merge pin needs its own binary evidence.
+    # The deployed REPL must be the tested upstream merge, not the candidate.
     docker = (root / "docker/Dockerfile").read_text()
     deployed = re.search(r"^ARG PANTOGRAPH_COMMIT=([a-f0-9]{40})$", docker, re.MULTILINE)
-    assert deployed and deployed[1] == (portable["released_repl_commit"] or merged["repl_commit"])
+    assert deployed and deployed[1] == portable["released_repl_commit"]
     assert deployed[1] != portable["candidate_repl_commit"]
-    if portable["released_repl_commit"] is None:
-        assert portable["released_repl_sha256"] is None
-    else:
-        assert re.fullmatch(r"[a-f0-9]{64}", portable["released_repl_sha256"])
+    assert re.fullmatch(r"[a-f0-9]{64}", portable["released_repl_sha256"])
+    assert f'ARG PANTOGRAPH_REPO={portable["released_repl_repository"]}' in docker
     assert f'ARG ACCEPTED_PANTOGRAPH_COMMIT={merged["accepted_runtime"]["repl_commit"]}' in docker
     assert f"ARG PYPANTOGRAPH_COMMIT={PYPANTOGRAPH_COMMIT}" in docker
 

@@ -20,10 +20,10 @@
 
 ARG PYTHON_IMAGE=python:3.13.13-slim-bookworm@sha256:355bfa66770995d7e9a0da4b3473b44d0cb451f6b56f5615ad9c39e3c4eca03f
 ARG LEAN_TOOLCHAIN=leanprover/lean4:v4.10.0-rc1
-# Deployed MCTS REPL. A portable-source pin must be a tested merge revision.
+# Deployed MCTS REPL: the upstream portable-source export merge.
 # The installed client retains its own reference companion in package metadata.
 ARG PANTOGRAPH_REPO=https://github.com/123nol/Pantograph.git
-ARG PANTOGRAPH_COMMIT=46a33e1c4e311cdc03ff1a2baa8eaeb36a69ff40
+ARG PANTOGRAPH_COMMIT=f5eefe272c402d83836ecbc20c5f7997b94b18e2
 # The accepted backend's REPL: the gnn-sexpr-v410 tip that emits the v2
 # model S-expressions, and the PyPantograph client it is served with.
 ARG ACCEPTED_PANTOGRAPH_REPO=https://github.com/jajos12/Pantograph.git

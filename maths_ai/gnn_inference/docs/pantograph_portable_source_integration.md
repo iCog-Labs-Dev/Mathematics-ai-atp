@@ -7,19 +7,15 @@ checks the rendered statement, and admits the structured seed only if Lean
 replays it. Workers and artifact reverification use the same seed with no
 source-local declarations loaded.
 
-## Release order and pin
+## Released REPL pin
 
-Merge [Pantograph PR #5](https://github.com/123nol/Pantograph/pull/5) first.
-The app's Docker default remains the current REPL until the exact upstream
-merge revision is built and passes the native gates below. Do not use the PR
-head or GitHub's provisional test-merge SHA as the production pin.
-
-Once verified, update only `PANTOGRAPH_COMMIT` in `docker/Dockerfile`. Record
-the full upstream merge SHA as `released_repl_commit` and the tested executable's
-SHA-256 as `released_repl_sha256` in the
-[portable-source lineage fixture](../tests/fixtures/pantograph/portable_source_export/source_manifest.json).
-Refresh the Dockerfile hash in that fixture. The accepted-GNN REPL and both
-client pins stay unchanged.
+The MCTS Docker build pins the upstream merge of
+[Pantograph PR #5](https://github.com/123nol/Pantograph/pull/5):
+`f5eefe272c402d83836ecbc20c5f7997b94b18e2`. The
+[portable-source lineage fixture](../tests/fixtures/pantograph/portable_source_export/source_manifest.json)
+records the pinned commit and the SHA-256 of the locally tested executable.
+Record the actual binary digest for each deployment, including Docker builds.
+The accepted-GNN REPL and both client pins are unchanged.
 
 The async client's `companion_base()` and `verify_companion_sources()` refer to its
 packaged reference build. Leave the existing `setup_sexpr_environment` reference
@@ -30,11 +26,11 @@ compatibility check.
 ## Build the released REPL on JupyterHub
 
 Use a separate clean checkout and the same Lean toolchain, compiled Mathlib
-and imports already used by the deployment. Replace `REPL_SHA` with the
-tested full merge SHA, and use a new checkout and publication path.
+and imports already used by the deployment. Use a new checkout and
+publication path.
 
 ```bash
-REPL_SHA='full-tested-upstream-merge-sha'
+REPL_SHA=f5eefe272c402d83836ecbc20c5f7997b94b18e2
 REPL_ROOT="$HOME/Pantograph-portable-source-$REPL_SHA"
 
 git clone --no-checkout https://github.com/123nol/Pantograph.git "$REPL_ROOT"
