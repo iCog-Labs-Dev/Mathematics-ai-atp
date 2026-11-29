@@ -26,12 +26,16 @@ other one. The image contains:
 | | |
 | --- | --- |
 | Lean | `leanprover/lean4:v4.10.0-rc1` under `/opt/elan` |
-| MCTS REPL | `123nol/Pantograph@46a33e1` at `/opt/pantograph/repl`, the companion of client `2b32650` |
+| MCTS REPL | `123nol/Pantograph@f5eefe2` at `/opt/pantograph/repl`; async client `2b32650` remains unchanged |
 | Accepted REPL | `jajos12/Pantograph@0dd5d22` (gnn-sexpr-v410), installed into the PyPantograph `3322696` package behind its `stdbuf` wrapper; its commit is in `/opt/accepted-repl/commit` |
 | Mathlib | `29dcec07` built at `/opt/mathlib4`: the MCTS REPL's `source_root` and the accepted backend's Lean project (`MATHS_AI_LEAN_PROJECT`), which is the Mathlib revision of the v2 extraction |
 | PLN | pinned PeTTa/chainer, SWI-Prolog 9.3.31 with Python 3.13 Janus |
 | Python | `uv sync --frozen --no-dev --extra $TORCH_VARIANT --extra accepted-gnn` from `uv.lock` in `/opt/venv` |
 | `stdbuf` | GNU coreutils, which both backends' Pantograph launches require |
+
+The async client’s packaged companion is its reference build, not the
+MCTS image pin. See the [portable source rollout instructions](../maths_ai/gnn_inference/docs/pantograph_portable_source_integration.md)
+for build provenance and how to rebind existing MCTS retrieval artifacts.
 
 `TORCH_VARIANT` is `cpu` by default (torch from the PyTorch CPU index) and
 `gpu` for the CUDA build; both resolve torch 2.12.0 from the same lock.

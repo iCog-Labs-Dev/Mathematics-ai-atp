@@ -1,0 +1,7 @@
+[
+  {"file_path": "lean4/src/putnam_1997_b5.lean", "theorem": "putnam_1997_b5"},
+  {"file_path": "lean4/src/putnam_2008_b6.lean", "theorem": "putnam_2008_b6"},
+  {"file_path": "lean4/src/putnam_1963_a3.lean", "theorem": "putnam_1963_a3"},
+  {"file_path": "lean4/src/putnam_1962_a1.lean", "theorem": "putnam_1962_a1"},
+  {"file_path": "lean4/src/putnam_1988_b1.lean", "theorem": "putnam_1988_b1"}
+]
