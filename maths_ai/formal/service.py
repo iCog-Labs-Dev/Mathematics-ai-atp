@@ -45,7 +45,7 @@ from maths_ai.async_ownership import owned_thread
 from .admission import AdmissionRejected, AdmittedTask, admit_goal, admit_source, manifest_task
 from .artifacts import ArtifactError, ArtifactStore
 from .backends import AttemptOutcome
-from .canonical import object_ref
+from .canonical import object_ref, is_sha256_ref
 from .contract import (
     PROTOCOL_VERSION,
     Admission,
@@ -99,7 +99,9 @@ class FormalService:
         self._tasks: dict[str, asyncio.Task] = {}
         self._cleanup: dict[str, asyncio.Task] = {}
         self._blocked_backends: set[str] = set()
+        self._replay_tasks: set[asyncio.Task] = set()
         self._recover()
+        self.runs.recover_replay_operations()
 
     # Lifecycle -----------------------------------------------------------------
 
@@ -121,6 +123,9 @@ class FormalService:
                                          outcome="interrupted", run_fields=fields)
 
     async def close(self) -> None:
+        for task in list(self._replay_tasks):
+            task.cancel()
+        await asyncio.gather(*list(self._replay_tasks), return_exceptions=True)
         for run_id in list(self._tasks):
             await self.cancel(run_id)
         await asyncio.gather(*list(self._tasks.values()), *list(self._cleanup.values()), return_exceptions=True)
@@ -595,7 +600,53 @@ class FormalService:
 
     # Replay ----------------------------------------------------------------------
 
-    async def replay(self, request: FormalReplayRequest) -> dict[str, Any]:
+    def replay_status(self, replay_id):
+        if not is_sha256_ref(replay_id):
+            raise FormalError(422, "invalid-replay-id", "Replay identity must be a SHA-256 content address.")
+        return self.runs.replay_operation(replay_id)
+
+    async def replay_operation(self, replay_id, request):
+        payload = request.model_dump(mode="json", exclude_none=True)
+        if replay_id != object_ref(payload):
+            raise FormalError(409, "replay-conflict", "Replay identity differs from the request and allowance.")
+        saved = self.runs.replay_reservation(replay_id)
+        if saved is not None:
+            if saved["request"] != payload:
+                raise FormalError(409, "replay-conflict", "Replay identity is already bound.")
+            if saved["status"] != "not-started":
+                return self.runs.replay_operation(replay_id)
+        record = self.runs.get(request.run_id)
+        if record is None:
+            raise FormalError(404, "run-not-found", f"No run {request.run_id}.")
+        deployment = self.registry.deployments.get(record.deployment_id)
+        if deployment is None:
+            raise FormalError(503, "backend-unavailable", "The original verification deployment is unavailable.")
+        resolution = saved["resolution"] if saved else {
+            "max_steps": min(request.budget.max_steps, deployment.verification_max_steps),
+            "wall_clock_ms": min(request.budget.wall_clock_ms or deployment.verification_wall_clock_ms,
+                                 deployment.verification_wall_clock_ms),
+            "backend": record.backend, "environment_hash": record.environment_hash,
+        }
+        if resolution is None:
+            raise FormalError(409, "replay-resolution-unavailable", "Historical replay has no durable effective allowance.")
+        if (resolution["max_steps"] > deployment.verification_max_steps
+                or resolution["wall_clock_ms"] > deployment.verification_wall_clock_ms
+                or resolution["backend"] != deployment.backend):
+            raise FormalError(409, "replay-policy-changed", "Current policy cannot honor the saved verification reservation.")
+        created = self.runs.reserve_replay_operation(replay_id, payload, resolution)
+        if created:
+            task = asyncio.current_task()
+            self._replay_tasks.add(task)
+            try:
+                await self.replay(request, replay_id=replay_id, resolution=resolution)
+            except BaseException:
+                self.runs.fail_replay_operation(replay_id)
+                raise
+            finally:
+                self._replay_tasks.discard(task)
+        return self.runs.replay_operation(replay_id)
+
+    async def replay(self, request: FormalReplayRequest, *, replay_id=None, resolution=None) -> dict[str, Any]:
         record = self.runs.get(request.run_id)
         if record is None:
             raise FormalError(404, "run-not-found", f"No run {request.run_id}.")
@@ -625,7 +676,7 @@ class FormalService:
                 "environment_hash": env_hash, "backend": record.backend,
                 "verification_cost": cost,
             }).model_dump(mode="json")
-            self.runs.add_replay(record.run_id, status, attestation)
+            self.runs.add_replay(record.run_id, status, attestation, replay_id=replay_id)
             return attestation
 
         try:
@@ -654,10 +705,14 @@ class FormalService:
         current = self._environment(deployment)
         if current != record.environment_hash:
             return attest("inconclusive", "the backend no longer runs the run's environment", {}, current or "")
-        max_steps = min(request.budget.max_steps, deployment.verification_max_steps)
-        wall_ms = min(request.budget.wall_clock_ms or deployment.verification_wall_clock_ms,
-                      deployment.verification_wall_clock_ms)
+        max_steps = (resolution["max_steps"] if resolution else
+                     min(request.budget.max_steps, deployment.verification_max_steps))
+        wall_ms = (resolution["wall_clock_ms"] if resolution else
+                   min(request.budget.wall_clock_ms or deployment.verification_wall_clock_ms,
+                       deployment.verification_wall_clock_ms))
         started = time.monotonic()
+        if replay_id is not None:
+            self.runs.start_replay_operation(replay_id)
         outcome = await backend.verify(
             certificate, statement=manifest["statement"], max_steps=max_steps, timeout_s=wall_ms / 1000.0,
         )
@@ -668,10 +723,11 @@ class FormalService:
             if verified_env != record.environment_hash and status == "verified":
                 status, reason = "inconclusive", "verification ran in a different environment"
         cost = {
+            **outcome.details,
             "allowance_max_steps": max_steps,
+            "allowance_wall_clock_ms": wall_ms,
             "tactic_steps": outcome.steps_used,
             "wall_clock_ms": int((time.monotonic() - started) * 1000),
-            **outcome.details,
         }
         return attest(status, reason, cost, verified_env)
 

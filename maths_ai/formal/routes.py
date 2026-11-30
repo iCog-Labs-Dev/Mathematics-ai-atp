@@ -124,4 +124,19 @@ def formal_router(get_service: Callable[[Request], FormalService]) -> APIRouter:
         except FormalError as exc:
             return _error(exc.status, exc.category, exc.detail)
 
+    @router.get("/formal-replays/{replay_id}")
+    async def replay_status(replay_id: str, request: Request):
+        try:
+            return JSONResponse(content=get_service(request).replay_status(replay_id))
+        except FormalError as exc:
+            return _error(exc.status, exc.category, exc.detail)
+
+    @router.put("/formal-replays/{replay_id}")
+    async def replay_original(replay_id: str, request: Request):
+        try:
+            payload = await _body(request, FormalReplayRequest)
+            return JSONResponse(content=await get_service(request).replay_operation(replay_id, payload))
+        except FormalError as exc:
+            return _error(exc.status, exc.category, exc.detail)
+
     return router

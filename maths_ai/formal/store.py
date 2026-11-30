@@ -77,6 +77,16 @@ CREATE TABLE IF NOT EXISTS replays (
     attestation_json TEXT NOT NULL,
     PRIMARY KEY (run_id, replay)
 );
+CREATE TABLE IF NOT EXISTS replay_operations (
+    replay_id TEXT PRIMARY KEY,
+    request_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    receipt_json TEXT,
+    resolution_json TEXT,
+    charged_steps INTEGER,
+    charged_wall_ms INTEGER,
+    charge_exact INTEGER NOT NULL DEFAULT 0
+);
 """
 
 ACTIVE = ("admitting", "queued", "running", "cancelling")
@@ -166,6 +176,11 @@ class FormalRunStore:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.executescript(SCHEMA)
+        replay_columns = {row[1] for row in self._db.execute("PRAGMA table_info(replay_operations)")}
+        for name, kind in (("resolution_json", "TEXT"), ("charged_steps", "INTEGER"),
+                           ("charged_wall_ms", "INTEGER"), ("charge_exact", "INTEGER NOT NULL DEFAULT 0")):
+            if name not in replay_columns:
+                self._db.execute(f"ALTER TABLE replay_operations ADD COLUMN {name} {kind}")
         if "selection_json" not in {row[1] for row in self._db.execute("PRAGMA table_info(runs)")}:
             self._db.execute("ALTER TABLE runs ADD COLUMN selection_json TEXT")
         columns = {row[1] for row in self._db.execute("PRAGMA table_info(attempts)")}
@@ -351,7 +366,7 @@ class FormalRunStore:
 
     # Replays -------------------------------------------------------------------
 
-    def add_replay(self, run_id: str, status: str, attestation: dict[str, Any]) -> int:
+    def add_replay(self, run_id: str, status: str, attestation: dict[str, Any], *, replay_id=None) -> int:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
@@ -363,6 +378,26 @@ class FormalRunStore:
                     "INSERT INTO replays (run_id, replay, at, status, attestation_json) VALUES (?, ?, ?, ?, ?)",
                     (run_id, number, time.time(), status, json.dumps(attestation, sort_keys=True)),
                 )
+                if replay_id is not None:
+                    row = self._db.execute("SELECT * FROM replay_operations WHERE replay_id=?", (replay_id,)).fetchone()
+                    if row is None or row["status"] not in ("preparing", "running"):
+                        raise RuntimeError("Replay lost its original reservation")
+                    resolution = json.loads(row["resolution_json"])
+                    cost = attestation.get("verification_cost", {})
+                    steps, wall = cost.get("tactic_steps"), cost.get("wall_clock_ms")
+                    if row["status"] == "preparing":
+                        steps, wall, exact = 0, 0, True
+                    else:
+                        known_steps = type(steps) is int and 0 <= steps <= resolution["max_steps"]
+                        known_wall = type(wall) is int and 0 <= wall <= resolution["wall_clock_ms"]
+                        exact = known_steps and known_wall
+                        steps = steps if known_steps else resolution["max_steps"]
+                        wall = wall if known_wall else resolution["wall_clock_ms"]
+                    self._db.execute(
+                        "UPDATE replay_operations SET status='completed', receipt_json=?, charged_steps=?, "
+                        "charged_wall_ms=?, charge_exact=? WHERE replay_id=?",
+                        (json.dumps(attestation, sort_keys=True), steps, wall, int(exact), replay_id),
+                    )
                 self._db.execute("COMMIT")
             except BaseException:
                 self._db.execute("ROLLBACK")
@@ -380,3 +415,69 @@ class FormalRunStore:
              "attestation": json.loads(row["attestation_json"])}
             for row in rows
         ]
+
+    def recover_replay_operations(self):
+        self._write([("UPDATE replay_operations SET status=CASE WHEN status='preparing' "
+                      "THEN 'not-started' ELSE 'unknown' END WHERE status IN ('preparing','running')", ())])
+
+    def replay_reservation(self, replay_id):
+        with self._lock:
+            row = self._db.execute("SELECT * FROM replay_operations WHERE replay_id=?", (replay_id,)).fetchone()
+        if row is None:
+            return None
+        return {**dict(row), "request": json.loads(row["request_json"]),
+                "resolution": json.loads(row["resolution_json"]) if row["resolution_json"] else None,
+                "receipt": json.loads(row["receipt_json"]) if row["receipt_json"] else None}
+
+    def replay_operation(self, replay_id):
+        row = self.replay_reservation(replay_id)
+        return {"format": "maths-ai-replay-operation-v1", "replay_id": replay_id,
+                "status": row["status"] if row else "not-started",
+                "request": row["request"] if row else None, "receipt": row["receipt"] if row else None}
+
+    def reserve_replay_operation(self, replay_id, request, resolution):
+        raw = json.dumps(request, sort_keys=True)
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                created = self._db.execute(
+                    "INSERT OR IGNORE INTO replay_operations (replay_id, request_json, status, resolution_json, "
+                    "charged_steps, charged_wall_ms, charge_exact) VALUES (?, ?, 'preparing', ?, 0, 0, 1)",
+                    (replay_id, raw, json.dumps(resolution, sort_keys=True)),
+                ).rowcount == 1
+                if not created:
+                    row = self._db.execute("SELECT * FROM replay_operations WHERE replay_id=?", (replay_id,)).fetchone()
+                    if row["request_json"] != raw:
+                        raise ValueError("Replay request changed")
+                    if row["status"] == "not-started":
+                        if row["resolution_json"] is None:
+                            raise ValueError("Historical replay has no durable effective allowance")
+                        created = self._db.execute(
+                            "UPDATE replay_operations SET status='preparing' WHERE replay_id=? AND status='not-started'",
+                            (replay_id,),
+                        ).rowcount == 1
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+        return created
+
+    def start_replay_operation(self, replay_id):
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._db.execute("SELECT * FROM replay_operations WHERE replay_id=?", (replay_id,)).fetchone()
+                if row is None or row["status"] != "preparing" or not row["resolution_json"]:
+                    raise RuntimeError("Replay lost its original dispatch reservation")
+                resolution = json.loads(row["resolution_json"])
+                self._db.execute("UPDATE replay_operations SET status='running', charged_steps=?, charged_wall_ms=?, "
+                                 "charge_exact=0 WHERE replay_id=?",
+                                 (resolution["max_steps"], resolution["wall_clock_ms"], replay_id))
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def fail_replay_operation(self, replay_id):
+        self._write([("UPDATE replay_operations SET status=CASE WHEN status='preparing' THEN 'not-started' "
+                      "ELSE 'unknown' END WHERE replay_id=? AND status IN ('preparing','running')", (replay_id,))])
