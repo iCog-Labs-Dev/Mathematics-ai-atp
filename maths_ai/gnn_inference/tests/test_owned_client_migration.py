@@ -497,7 +497,7 @@ def test_port_sources_match_the_recorded_lineage_and_current_adaptations():
             assert entry["target_base_sha256"] == expected[entry["path"]], entry["path"]
         expected[entry["path"]] = entry["sha256"]
     # Provider changes append independently verifiable adaptation stages.
-    for stage, parent_commit in (('managed_mcts_identity', 'dc98ed22a4e1aa330c2ed28303bc75ea595a6310'), ('managed_formal_replay', 'a032db3eacc1156d9ed3026a83d8dd076400645f'), ('managed_mcts_diagnostics', '688554be3ef5945e14b26086bc2d3ae478dffff6')):
+    for stage, parent_commit in (('managed_mcts_identity', 'dc98ed22a4e1aa330c2ed28303bc75ea595a6310'), ('managed_formal_replay', 'a032db3eacc1156d9ed3026a83d8dd076400645f'), ('managed_mcts_diagnostics', '688554be3ef5945e14b26086bc2d3ae478dffff6'), ('managed_mcts_deployment', '1202d22e00ddb2479ce9893b22216449976a7164')):
         adaptation = json.loads(
             (WIDENING_MANIFEST.parent.parent / stage / "source_manifest.json").read_text()
         )

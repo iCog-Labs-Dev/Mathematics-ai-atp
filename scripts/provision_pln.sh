@@ -68,6 +68,12 @@ export PETTACHAINER_ROOT="$prefix/src/petta_chainer"
 EOF
 # shellcheck source=/dev/null
 source "$prefix/activate.sh"
+# Docker compiles native dependencies in a cacheable stage, then runs this
+# script again with the application sources and the default verification.
+if [ "${PLN_PROVISION_BUILD_ONLY:-0}" = 1 ]; then
+    echo "Native PLN built; runtime verification is pending."
+    exit 0
+fi
 "$python_bin" - <<'PY'
 from maths_ai.pln_inference.runtime import PLNRuntimeSpec
 import asyncio

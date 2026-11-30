@@ -1,0 +1,17 @@
+{
+  "format": "maths-ai-formal-deployments-v1",
+  "default": {"deployment_id": "mcts-source-aware", "profile": "puct", "proposal_mode": "sample", "seed": 42},
+  "deployments": {
+    "mcts-source-aware": {
+      "backend": "mcts-actor-critic",
+      "environment_id": "mathlib-4.10-rc1",
+      "inputs": ["goal", "source"],
+      "model": {"tactic_model_artifact": "sha256:9f7909d7e4c6c023c970dd88d4b6c4d1a3e3bed00ad8d5a362d0ae0f1a6c337f"},
+      "profiles": {
+        "puct": {"max_steps": 512, "wall_clock_ms": 600000, "default_wall_clock_ms": 300000,
+          "backend_settings": {"search_profile": "puct"}}
+      },
+      "verification": {"max_steps": 1024, "wall_clock_ms": 600000}
+    }
+  }
+}

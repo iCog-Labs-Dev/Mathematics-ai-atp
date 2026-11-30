@@ -140,6 +140,10 @@ class MctsFormalBackend:
         manifest = self.environment_manifest() or {}
         return list(manifest.get("imports") or [])
 
+    def environment_evidence(self):
+        provenance = self.service.supervisor.provenance or {}
+        return provenance.get("formal_environment_evidence")
+
     def ready(self) -> bool:
         return bool(self.service.readiness()["ready"])
 

@@ -1,0 +1,75 @@
+{
+  "target_base_commit": "1202d22e00ddb2479ce9893b22216449976a7164",
+  "sources": [
+    {
+      "path": ".dockerignore",
+      "target_base_sha256": "73b11b55b67cc340ebf9c342b862669cc35120bec6c10dea654b9204c65956b4",
+      "sha256": "fa821df27c2fb6fd4a89ca5d0c1b0a4c1a2f90476544ccf52871c0691b1220cf"
+    },
+    {
+      "path": "compose.formal-mcts.yaml",
+      "target_base_sha256": null,
+      "sha256": "21e305bb6ccb1bbd1fb8ecfa7c3dc72f14ad40e8f5b50b3d5d6c355a7db72f14"
+    },
+    {
+      "path": "docker/Dockerfile",
+      "target_base_sha256": "cd40818c23fcbd867814a801d92ab971bf03a415ae57fbc525e167aec8754434",
+      "sha256": "e2c8db3454dbbda9e594ae60f6dbf73f5d5efd63c0e284fe43a63590d107f8e3"
+    },
+    {
+      "path": "docker/FORMAL_MCTS.md",
+      "target_base_sha256": null,
+      "sha256": "7d854bcf6abdcc7cc61e16d280d04008fc05a1ff7d1d038d18263d6124635662"
+    },
+    {
+      "path": "docker/entrypoint.sh",
+      "target_base_sha256": "1c4d317912382ba5ea31c92814ff8741438329c0871edcf32ae71817a2d34c58",
+      "sha256": "7c6aa5302effe112272f2c13d0f641f76810400a82300bddc8fc31c5c7b43496"
+    },
+    {
+      "path": "docker/formal-mcts/formal_deployments.json",
+      "target_base_sha256": null,
+      "sha256": "4a41dc6bb611766e3e566f8aa3a57502b69afbd3b6d2b4eb8bbe06b41fba867d"
+    },
+    {
+      "path": "maths_ai/api/runtime_backend.py",
+      "target_base_sha256": "51640390c5d15912512e6e71e7dc9bc2fd3b203b57e54ac2d744626ba5bead7e",
+      "sha256": "2cf85e719f7f7f7e563c9088321220cff2c1e952c7d88d2b3f0b0a8cd21f4e5d"
+    },
+    {
+      "path": "maths_ai/formal/backends.py",
+      "target_base_sha256": "c895117a114a2a0064d4d1ad30e9b75228bc7cbc14d76ecdaed788159eaeebf2",
+      "sha256": "74c63babfffe317d5a16b63b44d1b08f67b235999f2a2bb2007695ca2aab26b2"
+    },
+    {
+      "path": "maths_ai/formal/release_check.py",
+      "target_base_sha256": null,
+      "sha256": "21cf255df6cee303f688cc8bb6ac91c08ce3b0aee559fc8b53c35a029d6f51d0"
+    },
+    {
+      "path": "maths_ai/formal/service.py",
+      "target_base_sha256": "ccd4cafebaaff1924dd162a7fdb0856c0ab7ec6f1452776f6c0cd82bdd4fe644",
+      "sha256": "9d7f4d4880acff07ccb8d8b50c3e6ace6bd8cfe82a4c7e07e6a6cfc7f3d4f91b"
+    },
+    {
+      "path": "maths_ai/formal/tests/test_managed_deployment.py",
+      "target_base_sha256": null,
+      "sha256": "6872b7e524334d80bf4ffde0d7b68d7e863c5152711cedf8f54e37a6157c348e"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_owned_client_migration.py",
+      "target_base_sha256": "d7b65737477d9b835aeefea06743d6294f57138b6515a0ffa409f17df8a40367",
+      "sha256": "e35c9e2f0c597ef2ba1af520e2ea028e404c06478abecaab3cf49d41b8460924"
+    },
+    {
+      "path": "maths_ai/healthcheck.py",
+      "target_base_sha256": "fc7e5146e0111e65afe69020e187ef3d0c320eaf7c9f28e6f9ee103241accea5",
+      "sha256": "a68a791fb8fbd8af992e52877abb4917975cf17ff98d5626dee22984f5383ec5"
+    },
+    {
+      "path": "scripts/provision_pln.sh",
+      "target_base_sha256": "b347e796ca2cbbf8ab1eed74b8d74d2cf011dbf43a0f2df758d9e2d86e5c93bd",
+      "sha256": "66683171abb786e1fcc359ab81131bdcab8813ea2c5002264f8e351661ee2703"
+    }
+  ]
+}

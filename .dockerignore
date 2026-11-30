@@ -24,6 +24,7 @@ maths_ai/sexpr_environment/
 maths_ai/_support_files/
 maths_ai/**/runs/
 maths_ai/gnn_inference/local_state_tactic_pairs.jsonl
+maths_ai/gnn_inference/models/
 
 # Editor, OS and build leftovers
 .gitmodules
@@ -40,3 +41,5 @@ dist/
 logs/
 tmp/
 .tmp/
+state/
+petta_workspace/

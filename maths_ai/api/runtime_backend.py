@@ -67,6 +67,33 @@ def formal_environment(env) -> dict[str, Any]:
     }
 
 
+def formal_environment_evidence(env):
+    """Expose reconstructible inputs without changing the formal hash recipe."""
+    import hashlib
+    import json
+    from maths_ai.gnn_inference.atp_lean_gnn.retrieval_artifacts import environment_component_variants
+
+    inputs = {}
+    for name in ("lean-toolchain", "lake-manifest.json"):
+        raw = (Path(env.source_root) / name).read_bytes()
+        inputs[name] = {"text": raw.decode("utf-8"), "sha256": "sha256:" + hashlib.sha256(raw).hexdigest()}
+    release = None
+    root = os.environ.get("MATHS_AI_MCTS_RELEASE_ROOT")
+    if root:
+        from maths_ai.formal.release_check import REPO, REVISION, VERSION, MANIFEST_SHA256
+
+        raw = (Path(root) / "release.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != MANIFEST_SHA256:
+            raise ValueError("Environment evidence differs from the selected serving release.")
+        manifest = json.loads(raw)
+        release = {"repo": REPO, "revision": REVISION, "version": VERSION,
+                   "manifest_sha256": "sha256:" + MANIFEST_SHA256,
+                   "mathlib_expected_pin": manifest["client_companion"]["mathlib_expected_pin"]}
+    return {"format": "maths-ai-mcts-environment-evidence-v1", "inputs": inputs,
+            "components": environment_component_variants(env.source_root, env.pantograph_repl, env.imports),
+            "serving_release": release}
+
+
 class BackendError(RuntimeError):
     """An operation failed for a typed reason the API maps to a response."""
 
@@ -129,6 +156,9 @@ class LiveBackend:
                 "graph_representation": policy.graph_representation.to_dict(),
                 "environment": environment_identity(runtime.env),
                 "formal_environment": formal_environment(runtime.env),
+                # Additive evidence; it does not change the existing formal
+                # environment hash recipe or relabel historical certificates.
+                "formal_environment_evidence": formal_environment_evidence(runtime.env),
                 "workers": len(runtime.pool.active_workers),
                 "pln": runtime.pool.pln_identity,
                 "devices": [str(device) for device in runtime.plan.collection_devices],

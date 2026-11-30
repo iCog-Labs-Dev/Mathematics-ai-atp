@@ -62,7 +62,7 @@ RUN git init -q . \
     && git checkout -q FETCH_HEAD \
     && test "$(git rev-parse HEAD)" = "${PANTOGRAPH_COMMIT}" \
     && test "$(cat lean-toolchain)" = "${LEAN_TOOLCHAIN}" \
-    && lake build repl
+    && lake -v build repl
 
 WORKDIR /opt/mathlib4
 RUN git init -q . \
@@ -73,6 +73,17 @@ RUN git init -q . \
     && (lake exe cache get || true) \
     && lake build Mathlib \
     && rm -rf .git
+# `lake exe cache get` builds three CLI modules that are not part of the
+# release's compiled Mathlib inventory. Retain them outside the library tree;
+# startup still verifies the complete remaining inventory and every hash.
+RUN mkdir -p /opt/cache-cli-oleans \
+    && for module in Cli.olean Cli/Basic.olean Cli/Extensions.olean; do \
+        source=".lake/packages/Cli/.lake/build/lib/$module"; \
+        if [ -f "$source" ]; then \
+            mkdir -p "/opt/cache-cli-oleans/$(dirname "$module")"; \
+            mv "$source" "/opt/cache-cli-oleans/$module"; \
+        fi; \
+    done
 # Package clones keep their .git: lake env compares each package's remote with
 # the manifest and otherwise deletes and re-clones it at every worker launch.
 
@@ -125,14 +136,19 @@ RUN git init -q /tmp/pypantograph \
     && rm -rf /tmp/pypantograph
 
 # ---------- PLN: build Janus against the same Python used at runtime ----------
-FROM python AS pln
+FROM python AS pln-native
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake ninja-build pkg-config libgmp-dev zlib1g-dev \
         libssl-dev libarchive-dev libpcre2-dev libedit-dev libreadline-dev \
         libyaml-dev uuid-dev \
     && rm -rf /var/lib/apt/lists/*
-COPY maths_ai/ /workspace/maths_ai/
 COPY scripts/provision_pln.sh /workspace/scripts/provision_pln.sh
+RUN PLN_PROVISION_BUILD_ONLY=1 bash /workspace/scripts/provision_pln.sh /opt/pln /opt/venv/bin/python
+
+# Source verification remains mandatory; only the native compilation is cached
+# independently of provider/search changes.
+FROM pln-native AS pln
+COPY maths_ai/ /workspace/maths_ai/
 ENV PYTHONPATH=/workspace
 RUN bash /workspace/scripts/provision_pln.sh /opt/pln /opt/venv/bin/python
 
@@ -150,6 +166,7 @@ COPY --from=lean /opt/elan /opt/elan
 COPY --from=lean /opt/pantograph /opt/pantograph
 RUN ln -s .lake/build/bin/repl /opt/pantograph/repl
 COPY --from=lean /opt/mathlib4 /opt/mathlib4
+COPY --from=lean /opt/cache-cli-oleans /opt/cache-cli-oleans
 # The service user does not own these root-owned clones; without this git
 # refuses them, lake env re-clones every package at worker launch and the
 # REPL's commit cannot be read.

@@ -1,0 +1,61 @@
+# Independent, project-scoped deployment built entirely from this checkout.
+# See docker/FORMAL_MCTS.md for the pinned artifact download and network setup.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: runtime
+    image: ${MATHS_AI_FORMAL_IMAGE:-mathematics-ai-atp:managed-mcts}
+    ports:
+      - "127.0.0.1:${MATHS_AI_API_PORT:-8000}:8000"
+    volumes:
+      - formal-state:/state
+      - model-cache:/data
+      - type: bind
+        source: ${MATHS_AI_MCTS_RELEASE:?Set MATHS_AI_MCTS_RELEASE to the verified release directory}
+        target: /release
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MATHS_AI_MCTS_RELEASE}/config
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MATHS_AI_MCTS_RELEASE}/artifacts
+        target: /artifacts
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./docker/formal-mcts:/formal-config:ro
+    environment:
+      MATHS_AI_DEVICE: ${MATHS_AI_DEVICE:-cpu}
+      MATHS_AI_ACCEPTED_GNN: "0"
+      MATHS_AI_FORMAL_DEPLOYMENTS: /formal-config/formal_deployments.json
+      MATHS_AI_FORMAL_STATE_DIR: /state/formal
+      MATHS_AI_MCTS_RELEASE_ROOT: /release
+      MATHS_AI_FORMAL_HEALTH_DEPLOYMENT: mcts-source-aware
+      MATHS_AI_FORMAL_HEALTH_PROFILE: puct
+    networks:
+      formal:
+        aliases: [mathematics-ai-atp]
+    healthcheck:
+      test: ["CMD", "python", "-m", "maths_ai.healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 900s
+    stop_grace_period: 90s
+    restart: unless-stopped
+
+volumes:
+  formal-state:
+  model-cache:
+
+networks:
+  formal:
+    external: true
+    name: ${MATHS_AI_FORMAL_NETWORK:-mathematics-ai-formal}

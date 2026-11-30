@@ -6,6 +6,10 @@
 # backend by MATHS_AI_ACCEPTED_GNN=1. At least one is required for the API.
 set -eu
 
+if [ -n "${MATHS_AI_MCTS_RELEASE_ROOT:-}" ]; then
+    python -m maths_ai.formal.release_check "$MATHS_AI_MCTS_RELEASE_ROOT"
+fi
+
 config="${MATHS_AI_SERVICE_CONFIG:-/config/service.json}"
 accepted="${MATHS_AI_ACCEPTED_GNN:-}"
 case "$accepted" in

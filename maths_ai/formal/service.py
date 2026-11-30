@@ -438,6 +438,13 @@ class FormalService:
                 outcome.details["trial_observations"] = snapshot
             if snapshot is not None:
                 outcome.details.setdefault("outcome", "hard_timeout" if outcome.termination == "deadline" else "error")
+        evidence = getattr(backend, "environment_evidence", lambda: None)()
+        manifest = backend.environment_manifest()
+        if evidence is not None and manifest is not None and environment_hash(record.environment_id, manifest) == record.environment_hash:
+            outcome.details["environment_evidence_hash"] = self.artifacts.put_json({
+                **evidence, "environment_id": record.environment_id,
+                "environment_hash": record.environment_hash, "manifest": manifest,
+            })
         self._settle(run_id, attempt, outcome, started)
 
     def _reconcile(self, existing: RunRecord, digest: str) -> dict[str, Any]:
