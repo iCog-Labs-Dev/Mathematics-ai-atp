@@ -78,7 +78,9 @@ async def materialize_replay(
         )
         if allowance is not None:
             allowance.reserve()
-        return await scope.apply_tactic(start, tactic)
+        from .trial_observations import observed_apply
+
+        return await observed_apply(scope, start, tactic, phase="initialization")
     finally:
         if scope.is_usable:
             await scope.release(start)

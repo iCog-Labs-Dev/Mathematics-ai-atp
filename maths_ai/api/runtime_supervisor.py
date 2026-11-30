@@ -100,6 +100,7 @@ class RuntimeSupervisor:
         self.process: GuardedRuntime | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._pending: dict[str, asyncio.Future] = {}
+        self._diagnostics: dict[str, dict] = {}
         self._connected: asyncio.Future | None = None
         self._server: asyncio.AbstractServer | None = None
         self._tasks: set[asyncio.Task] = set()
@@ -250,7 +251,7 @@ class RuntimeSupervisor:
         while self._cleanup is not None:
             await asyncio.shield(self._cleanup)
 
-    async def run(self, op: str, payload: dict[str, Any], *, timeout: float) -> dict[str, Any]:
+    async def run(self, op: str, payload: dict[str, Any], *, timeout: float, diagnostics=None) -> dict[str, Any]:
         """Run one operation; a timeout or caller cancellation starts its cleanup."""
         deadline = asyncio.get_running_loop().time() + timeout
         try:
@@ -263,6 +264,8 @@ class RuntimeSupervisor:
         op_id = uuid.uuid4().hex
         future = asyncio.get_running_loop().create_future()
         self._pending[op_id] = future
+        if diagnostics is not None:
+            self._diagnostics[op_id] = diagnostics
         generation = self.generation
         try:
             async with asyncio.timeout_at(deadline):
@@ -283,10 +286,12 @@ class RuntimeSupervisor:
         finally:
             if future.done():
                 self._pending.pop(op_id, None)
+                self._diagnostics.pop(op_id, None)
 
     def _begin_cleanup(self, op_id: str, future: asyncio.Future, generation: int) -> None:
         if future.done():
             self._pending.pop(op_id, None)
+            self._diagnostics.pop(op_id, None)
             return
         task = asyncio.create_task(self._settle(op_id, future, generation))
         self._cleanup = task
@@ -309,6 +314,7 @@ class RuntimeSupervisor:
                 await self._kill(self.process)
         finally:
             self._pending.pop(op_id, None)
+            self._diagnostics.pop(op_id, None)
             if self._cleanup is asyncio.current_task():
                 self._cleanup = None
 
@@ -317,6 +323,7 @@ class RuntimeSupervisor:
             if not future.done():
                 future.set_exception(OperationInterrupted(reason))
         self._pending.clear()
+        self._diagnostics.clear()
 
     async def _read(self, reader: asyncio.StreamReader, generation: int) -> None:
         try:
@@ -329,6 +336,9 @@ class RuntimeSupervisor:
                 future = self._pending.get(message.get("op_id", ""))
                 if future is None or future.done():
                     continue
+                sink = self._diagnostics.get(message.get("op_id"))
+                if sink is not None and message.get("trial_observations") is not None:
+                    sink["trial_observations"] = message["trial_observations"]
                 kind = message["type"]
                 if kind == "result":
                     future.set_result(message["result"])

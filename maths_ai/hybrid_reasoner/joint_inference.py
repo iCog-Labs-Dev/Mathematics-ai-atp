@@ -504,6 +504,11 @@ class HybridReasoner:
         allowance = None if max_tactic_steps is None else TacticAllowance(max_tactic_steps)
         self.executor.allowance = allowance
         self._allowance = allowance
+        from .trial_observations import TrialObservations, current
+
+        self._trial_observations = TrialObservations()
+        self._trial_capture = "partial"
+        token = current.set(self._trial_observations)
         try:
             async with self.server.state_scope() as scope:
                 self._scope = scope
@@ -520,13 +525,24 @@ class HybridReasoner:
                     ),
                     executor=self.executor,
                 )
-                return await self._prove_scoped(seed, deadline)
+                graph = await self._prove_scoped(seed, deadline)
+                self._trial_capture = "complete"
+                graph.trial_observations = self._trial_observations.snapshot()
+                return graph
         finally:
+            current.reset(token)
             self.executor.allowance = None
             self._scope = None
             self._registry = None
             self._replay = None
             self._proving = False
+
+    def trial_snapshot(self):
+        observer = getattr(self, "_trial_observations", None)
+        if observer is None:
+            return None
+        capture = self._trial_capture
+        return observer.snapshot(capture=capture, interrupted=capture == "partial")
 
     async def _prove_scoped(
         self,

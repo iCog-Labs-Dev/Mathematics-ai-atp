@@ -24,6 +24,7 @@ from .execution_types import DIRECT, EXTRA, ChildObligation, ExecutionOccurrence
 from .pantograph_adapter import execution_goal_to_goal
 from .resource_outcomes import ResourceDiagnostic
 from .tactic_budget import TacticAllowance
+from .trial_observations import observed_apply
 
 __all__ = [
     "ExecutionReferenceError",
@@ -111,7 +112,11 @@ class RetainedTacticExecutor:
         async with registry.request(occurrence.lease) as reservation:
             try:
                 with execution_phase(holder):
-                    result = await registry.scope.apply_tactic(state, command, goal_index=index)
+                    result = await observed_apply(
+                        registry.scope, state, command, goal_index=index,
+                        phase="combination-replay" if holder != "operation" else "search",
+                        source_ref=f"occurrence:{occurrence.occurrence_id}",
+                    )
             except PantographTacticRejected as exc:
                 return RetainedOutcome(success=False, command=command, error=str(exc))
             except PantographResourceError as exc:

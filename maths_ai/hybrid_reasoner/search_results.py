@@ -58,6 +58,7 @@ def graph_view(graph) -> dict[str, Any]:
         "search": plain(graph.search_counters()),
         "nodes": len(graph.nodes),
         "edges": len(graph.edges),
+        "trial_observations": getattr(graph, "trial_observations", None),
     }
 
 
@@ -71,6 +72,7 @@ def record_view(record, *, proposal=None, include_trace: bool = True) -> dict[st
         "exception_category": record.exception_category,
         "resource": record.resource,
         "failure": getattr(record, "failure", None),
+        "trial_observations": getattr(record, "trial_observations", None),
     }
     if proposal is not None:
         view["proposal"] = {"mode": proposal.mode, "seed": proposal.seed, "derivation": proposal.derivation}
@@ -83,4 +85,9 @@ def record_view(record, *, proposal=None, include_trace: bool = True) -> dict[st
         view.update(graph)
         view["observations"] = len(result.observations)
         view["draws"] = result.draws()
+    if record.outcome == "hard_timeout" and view.get("trial_observations") is not None:
+        snapshot = view["trial_observations"]
+        view["trial_observations"] = {**snapshot, "coverage": {
+            **snapshot["coverage"], "capture": "partial", "interrupted": True,
+        }}
     return view

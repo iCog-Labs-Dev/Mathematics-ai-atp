@@ -113,6 +113,7 @@ class _Proof:
     # The runtime operation; formal operations get the runtime's raw result.
     operation: str = "prove"
     formal: bool = False
+    diagnostics: dict | None = None
 
 
 @dataclass
@@ -319,7 +320,7 @@ class ProvingService:
             "max_tactic_steps": int(max_tactic_steps),
         }
 
-    async def run_formal(self, operation: str, payload: dict[str, Any], *, timeout_s: float) -> dict[str, Any]:
+    async def run_formal(self, operation: str, payload: dict[str, Any], *, timeout_s: float, diagnostics=None) -> dict[str, Any]:
         """Queue one formal runtime operation and return its raw result.
 
         ``operation`` is ``prove`` (an admitted seed under a step allowance),
@@ -329,10 +330,11 @@ class ProvingService:
         if operation not in ("prove", "admit_source", "verify"):
             raise ValueError(f"Unknown formal operation {operation!r}.")
         payload = {**payload, "timeout_s": float(timeout_s), "queue_timeout_s": float(timeout_s)}
-        return await self._enqueue(payload, time.monotonic(), operation=operation, formal=True)
+        return await self._enqueue(payload, time.monotonic(), operation=operation, formal=True, diagnostics=diagnostics)
 
     async def _enqueue(
-        self, payload: dict[str, Any], admitted_at: float, *, operation: str = "prove", formal: bool = False
+        self, payload: dict[str, Any], admitted_at: float, *, operation: str = "prove", formal: bool = False,
+        diagnostics=None,
     ) -> dict[str, Any]:
         if not self.supervisor.ready:
             raise Unavailable(self.supervisor.error or f"runtime is {self.supervisor.state}")
@@ -346,6 +348,7 @@ class ProvingService:
             future=asyncio.get_running_loop().create_future(),
             operation=operation,
             formal=formal,
+            diagnostics=diagnostics,
         )
         def expire_queue():
             if not proof.started and proof in self._proofs:
@@ -408,7 +411,8 @@ class ProvingService:
                 raise DeadlineExceeded("The request deadline expired before dispatch")
             payload["timeout_s"] = remaining * 0.8
             started = time.monotonic()
-            result = await self.supervisor.run(proof.operation, payload, timeout=remaining)
+            options = {} if proof.diagnostics is None else {"diagnostics": proof.diagnostics}
+            result = await self.supervisor.run(proof.operation, payload, timeout=remaining, **options)
             if proof.formal:
                 # Formal callers classify every outcome themselves.
                 result = {

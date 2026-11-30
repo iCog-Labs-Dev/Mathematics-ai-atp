@@ -46,9 +46,19 @@ class FakeBackend:
             raise BackendError("environment:model-mismatch", str(exc)) from exc
 
     async def prove(self, payload):
+        self.observer = None
         if payload.get("seed_spec") is not None:
             return await self._formal_prove(payload)
         goal = payload["goal"]
+        if goal == "observe:sleep":
+            from maths_ai.hybrid_reasoner.trial_observations import TrialObservations
+            self.observer = TrialObservations()
+            record = self.observer.begin("skip", phase="initialization")
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                self.observer.finish(record, "interrupted")
+                raise
         if goal.startswith("sleep:"):
             await asyncio.sleep(float(goal.split(":")[1]))
         elif goal.startswith("block:"):
@@ -82,6 +92,10 @@ class FakeBackend:
             "echo": payload,
         }
 
+    def trial_snapshot(self):
+        observer = getattr(self, "observer", None)
+        return None if observer is None else observer.snapshot(capture="partial", interrupted=True)
+
     async def _formal_prove(self, payload):
         """Formal attempts, scripted by the admitted goal text (``source`` seeds prove).
 
@@ -95,6 +109,8 @@ class FakeBackend:
         script = spec.get("goal", "proved") if spec["kind"] == "text" else "proved"
         limit = payload["max_tactic_steps"]
         statement = render_replay(seed_from_spec(spec))
+        if script == "observe:sleep":
+            return await self.prove({**payload, "seed_spec": None, "goal": script})
         if script.startswith("sleep:"):
             await asyncio.sleep(float(script.split(":")[1]))
         if script == "inadmissible":

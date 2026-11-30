@@ -1,0 +1,80 @@
+{
+  "target_base_commit": "688554be3ef5945e14b26086bc2d3ae478dffff6",
+  "sources": [
+    {
+      "path": "maths_ai/api/runtime_backend.py",
+      "target_base_sha256": "50bc717b1369a2d725e9c682a0a0b59346226b9e22395a9c9bd25c2f90d436c2",
+      "sha256": "51640390c5d15912512e6e71e7dc9bc2fd3b203b57e54ac2d744626ba5bead7e"
+    },
+    {
+      "path": "maths_ai/api/runtime_supervisor.py",
+      "target_base_sha256": "c560f67b13336327f3a4c5d19024bf54de366bc4a63990dfbdd7e08b94ad0e46",
+      "sha256": "8068e8454be30b7b6ef6d5a8fa68203c28c42ff8fa1c1d621302330f2eafb76d"
+    },
+    {
+      "path": "maths_ai/api/runtime_worker.py",
+      "target_base_sha256": "b460963f62bf8a0e38c58602da118f76316454abe1fbe75e2bfb9f75830843c8",
+      "sha256": "d4cb5751b06ded14ccaab77061cb1fa3db22c14d44ae8b785354f2c148ed5d91"
+    },
+    {
+      "path": "maths_ai/api/service.py",
+      "target_base_sha256": "29594f6590c5e145bd84f636ea3e0464694f4d1d07fffebd85d39bebe5aacae7",
+      "sha256": "4527c0859e93378cfd6405c8c6c71254a57060f52e422daaac9ab09aac7c429b"
+    },
+    {
+      "path": "maths_ai/api/tests/fake_backend.py",
+      "target_base_sha256": "ef558dd7dc5eead40e325d685d1fcca2ab90ceb6582f81c35e418a197e93c3d1",
+      "sha256": "4ea5570a16f162277ca8bec9ec840fa1755f804997e119056579c6f61ca21391"
+    },
+    {
+      "path": "maths_ai/formal/backends.py",
+      "target_base_sha256": "7520e8bd621fc2fcac32e54f0901c45a600976b7957741782677fc64ca1e90f8",
+      "sha256": "c895117a114a2a0064d4d1ad30e9b75228bc7cbc14d76ecdaed788159eaeebf2"
+    },
+    {
+      "path": "maths_ai/formal/service.py",
+      "target_base_sha256": "3a21f6c79ed4f7c0d82f292e7bbb4ab8ae42bfa9db2d3d913e3461757e28e41d",
+      "sha256": "ccd4cafebaaff1924dd162a7fdb0856c0ab7ec6f1452776f6c0cd82bdd4fe644"
+    },
+    {
+      "path": "maths_ai/formal/tests/test_trial_observations.py",
+      "target_base_sha256": null,
+      "sha256": "4a8a9e82e43cfe93bfe188b432437bd1ebe4d2a3b2a93652acb5ba7a6c7a9a24"
+    },
+    {
+      "path": "maths_ai/gnn_inference/atp_lean_gnn/rl_live_collection.py",
+      "target_base_sha256": "5dc4fca08a90dc20efec33be9fa1823946946fac016af8afb0f596732490cca5",
+      "sha256": "d8c4d508fa5abec5673794a10b7e0c13184939c1e551bf37576a3196cf3329db"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_owned_client_migration.py",
+      "target_base_sha256": "0b2f20567cf84a9205c67b08f4531ae1764d488dedc8d4e23c961b7119ed23af",
+      "sha256": "d7b65737477d9b835aeefea06743d6294f57138b6515a0ffa409f17df8a40367"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/joint_inference.py",
+      "target_base_sha256": "8d67df43fc9f73a4e11e4fd4f6d1e7f27322c98332dbfe38d1153bf4b2b39754",
+      "sha256": "b7dd57bce73b26bdac1c26fdf0e8501aa8002b437a953a342082843a3ee001dd"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/pantograph_model_sexpr.py",
+      "target_base_sha256": "79ed8d9b58015a1d37d5c098018ae99947cb8bacd0fa8263389c218bbc570199",
+      "sha256": "9573c45b37ecec0979a9d94fecb3ef969a16f272c333918263ceed08ada15f86"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/retained_executor.py",
+      "target_base_sha256": "fb97b79d4a2e7797f762c45b841bb20ee10845d7a4a3b8284506aaa3d238775c",
+      "sha256": "d29bb8d807eaf76076e9f922a36535efc729ecc46809f884060e513a7b5be427"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/search_results.py",
+      "target_base_sha256": "1cb2098afc83e828d52e05c4496207cf8c169ceee17e6403a9317bbd83343ae6",
+      "sha256": "3677f5b8679e1ed4bd081676ad64ab8c62270e07dd7e3bc2d6050eb0386b3741"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/trial_observations.py",
+      "target_base_sha256": null,
+      "sha256": "09e8ef7bb34286b1d4ca76e7fbfb17a597fe15ad8f3efd480c9cdaffe25b18b1"
+    }
+  ]
+}

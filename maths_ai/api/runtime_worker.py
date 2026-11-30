@@ -110,19 +110,30 @@ class RuntimeWorker:
 
     async def _run(self, op_id: str, operation: str, payload: dict[str, Any]) -> None:
         try:
+            getattr(self.backend, "begin_operation", lambda operation: None)(operation)
             if operation in ("prove", "admit_source") and "expected_checkpoint_sha256" in payload:
                 self.backend.validate_model(payload)
             result = await getattr(self.backend, operation)(payload)
         except asyncio.CancelledError:
             self.current = None
-            await self.send("cancelled", op_id=op_id, status=self.backend.status())
+            diagnostics = {}
+            if operation == "prove":
+                snapshot = getattr(self.backend, "trial_snapshot", lambda: None)()
+                if snapshot is not None:
+                    diagnostics["trial_observations"] = snapshot
+            await self.send("cancelled", op_id=op_id, status=self.backend.status(), **diagnostics)
             raise
         except BaseException as exc:  # noqa: BLE001 — reported to the API, the runtime stays up
             self.current = None
             category, detail = _failure(exc)
             if category == "internal":
                 logger.error("operation %s failed: %s", operation, traceback.format_exc())
-            await self.send("error", op_id=op_id, category=category, detail=detail[:2000])
+            diagnostics = {}
+            if operation == "prove":
+                snapshot = getattr(self.backend, "trial_snapshot", lambda: None)()
+                if snapshot is not None:
+                    diagnostics["trial_observations"] = snapshot
+            await self.send("error", op_id=op_id, category=category, detail=detail[:2000], **diagnostics)
             return
         self.current = None
         await self.send("result", op_id=op_id, result=result, status=self.backend.status())

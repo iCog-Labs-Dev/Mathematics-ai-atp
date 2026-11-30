@@ -398,7 +398,7 @@ class FormalService:
                     outcome = await backend.run(task, profile=profile, selection=selection,
                                                 max_steps=reserved, timeout_s=remaining)
                     if time.monotonic() >= deadline:
-                        outcome = AttemptOutcome("deadline", steps_used=outcome.steps_used)
+                        outcome = AttemptOutcome("deadline", steps_used=outcome.steps_used, details=outcome.details)
         except AdmissionRejected as exc:
             termination = "environment-mismatch" if exc.category.startswith("environment:") else "invalid-input"
             outcome = AttemptOutcome(termination, steps_used=0, error=f"{exc.category}: {exc.detail}")
@@ -431,6 +431,13 @@ class FormalService:
             finally:
                 if cleanup.done():
                     self._cleanup.pop(run_id, None)
+        if issued and outcome.termination in ("cancelled", "deadline", "crash"):
+            snapshot = getattr(backend, "trial_snapshot", lambda: None)()
+            previous = outcome.details.get("trial_observations")
+            if snapshot is not None and (previous is None or previous["coverage"]["capture"] == "unavailable"):
+                outcome.details["trial_observations"] = snapshot
+            if snapshot is not None:
+                outcome.details.setdefault("outcome", "hard_timeout" if outcome.termination == "deadline" else "error")
         self._settle(run_id, attempt, outcome, started)
 
     def _reconcile(self, existing: RunRecord, digest: str) -> dict[str, Any]:

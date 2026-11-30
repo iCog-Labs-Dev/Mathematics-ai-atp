@@ -75,7 +75,7 @@ def mcts_outcome(view: dict[str, Any]) -> AttemptOutcome:
     outcome = view.get("outcome")
     details = {
         key: view.get(key)
-        for key in ("outcome", "end_reason", "exception_category", "resource", "search", "timing", "nodes", "edges")
+        for key in ("outcome", "end_reason", "exception_category", "resource", "execution", "search", "timing", "nodes", "edges", "trial_observations")
         if view.get(key) is not None
     }
     if outcome == "inadmissible":
@@ -111,6 +111,12 @@ class MctsFormalBackend:
     def __init__(self, service, *, expected_model=None) -> None:
         self.service = service
         self.expected_model = expected_model
+        self.diagnostics = {}
+
+    def trial_snapshot(self):
+        from maths_ai.hybrid_reasoner.trial_observations import unavailable
+
+        return self.diagnostics.get("trial_observations") or unavailable()
 
     def resolve_model(self, deployment):
         provenance = self.service.supervisor.provenance or {}
@@ -151,7 +157,8 @@ class MctsFormalBackend:
         if operation in ("prove", "admit_source") and self.expected_model is not None:
             payload = {**payload, "expected_checkpoint_sha256": self.expected_model}
         try:
-            return await self.service.run_formal(operation, payload, timeout_s=timeout_s)
+            options = {"diagnostics": self.diagnostics} if operation == "prove" else {}
+            return await self.service.run_formal(operation, payload, timeout_s=timeout_s, **options)
         except InputRejected as exc:
             raise AdmissionRejected(exc.category, exc.detail) from exc
         except DeadlineExceeded as exc:
@@ -191,9 +198,11 @@ class MctsFormalBackend:
             reason = "environment-mismatch" if exc.category.startswith("environment:") else "invalid-input"
             return AttemptOutcome(reason, steps_used=0, error=f"{exc.category}: {exc.detail}")
         except TimeoutError as exc:
-            return AttemptOutcome("deadline", steps_used=None, error=str(exc))
+            return AttemptOutcome("deadline", steps_used=None, error=str(exc),
+                                  details={"trial_observations": self.trial_snapshot()})
         except BackendFailure as exc:
-            return AttemptOutcome("crash", steps_used=None, error=f"{exc.category}: {exc.detail}")
+            return AttemptOutcome("crash", steps_used=None, error=f"{exc.category}: {exc.detail}",
+                                  details={"trial_observations": self.trial_snapshot()})
         return mcts_outcome(view)
 
     async def verify(self, certificate: dict[str, Any], *, statement, max_steps: int, timeout_s: float) -> VerifyOutcome:

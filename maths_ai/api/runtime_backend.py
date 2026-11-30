@@ -164,8 +164,13 @@ class LiveBackend:
         except ValueError as exc:
             raise BackendError("environment:model-mismatch", str(exc)) from exc
 
+    def begin_operation(self, operation):
+        if operation == "prove":
+            self._proof_observers = []
+
     async def prove(self, payload: dict[str, Any]) -> dict[str, Any]:
         self.validate_model(payload)
+        self._proof_observers = []
         if payload.get("seed_spec") is not None:
             # A formal attempt: the seed was admitted by the formal service.
             from maths_ai.formal.admission import seed_from_spec
@@ -186,6 +191,10 @@ class LiveBackend:
             base_seed=payload["seed"], pass_index=0,
         )
         pool = self.runtime.pool
+        # Bind to the physical attempt, including workers retired during cleanup.
+        self._proof_observers = [worker.reasoner for worker in pool.active_workers]
+        for reasoner in self._proof_observers:
+            reasoner._trial_observations = None
         collected = await pool.collect_round(
             [item],
             timeout_s=float(payload["timeout_s"]),
@@ -198,6 +207,18 @@ class LiveBackend:
         view["pln_runtime"] = self.runtime.pool.pln_identity
         view["input_identity"] = subset_identity([item])
         return view
+
+    def trial_snapshot(self):
+        from maths_ai.hybrid_reasoner.trial_observations import unavailable
+
+        snapshots = [reasoner.trial_snapshot() for reasoner in getattr(self, "_proof_observers", [])]
+        snapshots = [snapshot for snapshot in snapshots if snapshot is not None]
+        # A prove request has exactly one theorem and therefore one search owner.
+        if len(snapshots) != 1:
+            return unavailable()
+        snapshot = snapshots[0]
+        snapshot["coverage"].update(capture="partial", interrupted=True)
+        return snapshot
 
     async def admit_source(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Elaborate a source declaration's signature for the formal service.

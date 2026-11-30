@@ -84,6 +84,7 @@ class CollectionRecord:
     #: Plain summary of a failed session: failure ID, archive path when stored,
     #: and what the REPL reported. ``None`` when the attempt did not fail one.
     failure: dict | None = None
+    trial_observations: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -600,6 +601,7 @@ class LiveReasonerPool:
                 search_started = time.perf_counter()
                 queue_wait = search_started - enqueued_at
                 record = None
+                attempt_reasoner = worker.reasoner
                 backstop = asyncio.timeout(timeout_s * 1.25)
                 try:
                     cooperative_deadline = time.monotonic() + timeout_s
@@ -709,6 +711,8 @@ class LiveReasonerPool:
 
                 finally:
                     if record is not None:
+                        snapshot = getattr(attempt_reasoner, "trial_snapshot", lambda: None)()
+                        record = dataclasses.replace(record, trial_observations=snapshot)
                         records.append(record)
                         if on_record is not None:
                             await on_record(record)
