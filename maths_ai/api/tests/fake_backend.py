@@ -31,11 +31,19 @@ class FakeBackend:
         checkpoint = self.config.checkpoint
         if checkpoint is not None and checkpoint.name == "missing.pt":
             raise BackendError("artifacts", "checkpoint missing.pt does not exist")
-        return {"checkpoint": "fake", "workers": 1, "formal_environment": FAKE_FORMAL_ENVIRONMENT}
+        return {"checkpoint": "fake", "checkpoint_sha256": "a" * 64,
+                "workers": 1, "formal_environment": FAKE_FORMAL_ENVIRONMENT}
 
     def status(self):
         return {"workers": 1, "usable_workers": 1, "admission_clients": 0,
                 "live_clients": 1 + len(self.children), "resident_jobs": 0}
+
+    def validate_model(self, payload):
+        from maths_ai.formal.model_identity import require_checkpoint
+        try:
+            require_checkpoint(payload["expected_checkpoint_sha256"], "a" * 64)
+        except ValueError as exc:
+            raise BackendError("environment:model-mismatch", str(exc)) from exc
 
     async def prove(self, payload):
         if payload.get("seed_spec") is not None:

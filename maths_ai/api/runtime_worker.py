@@ -110,6 +110,8 @@ class RuntimeWorker:
 
     async def _run(self, op_id: str, operation: str, payload: dict[str, Any]) -> None:
         try:
+            if operation in ("prove", "admit_source") and "expected_checkpoint_sha256" in payload:
+                self.backend.validate_model(payload)
             result = await getattr(self.backend, operation)(payload)
         except asyncio.CancelledError:
             self.current = None

@@ -50,7 +50,8 @@ def test_ready_handshake_and_result(tmp_path):
         supervisor = await _started(tmp_path)
         try:
             assert supervisor.state == READY and supervisor.generation == 1
-            assert supervisor.provenance == {"checkpoint": "fake", "workers": 1, "formal_environment": FAKE_FORMAL_ENVIRONMENT}
+            assert supervisor.provenance == {"checkpoint": "fake", "checkpoint_sha256": "a" * 64,
+                                             "workers": 1, "formal_environment": FAKE_FORMAL_ENVIRONMENT}
             result = await supervisor.run("prove", _payload("proved"), timeout=10)
             assert result["certified"] is True
             with pytest.raises(OperationFailed) as error:

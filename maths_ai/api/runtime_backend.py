@@ -155,7 +155,17 @@ class LiveBackend:
         self.runtime.use_search_settings(resolved.search_kwargs())
         return resolved
 
+    def validate_model(self, payload):
+        if "expected_checkpoint_sha256" not in payload:
+            return
+        from maths_ai.formal.model_identity import require_checkpoint
+        try:
+            require_checkpoint(payload["expected_checkpoint_sha256"], self.runtime.policy.checkpoint_sha256)
+        except ValueError as exc:
+            raise BackendError("environment:model-mismatch", str(exc)) from exc
+
     async def prove(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.validate_model(payload)
         if payload.get("seed_spec") is not None:
             # A formal attempt: the seed was admitted by the formal service.
             from maths_ai.formal.admission import seed_from_spec
@@ -195,6 +205,7 @@ class LiveBackend:
         A dedicated REPL process from the workers' executable, Lake project and
         imports is used and retired; search sessions are not touched.
         """
+        self.validate_model(payload)
         from maths_ai.formal.admission import AdmissionRejected
         from maths_ai.formal.source_elaboration import elaborate_in_environment
 

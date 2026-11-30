@@ -36,6 +36,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional
 
@@ -134,11 +135,21 @@ class FormalService:
         manifest = backend.environment_manifest()
         return None if manifest is None else environment_hash(deployment.environment_id, manifest)
 
+    def _measured_deployment(self, deployment):
+        backend = self.backends.get(deployment.backend)
+        resolve = getattr(backend, "resolve_model", None)
+        return deployment if resolve is None else replace(deployment, model=resolve(deployment))
+
     def capabilities(self) -> dict[str, Any]:
         deployments = {}
         for deployment in self.registry.deployments.values():
             backend = self.backends.get(deployment.backend)
             available = backend is not None and backend.ready()
+            if available:
+                try:
+                    deployment = self._measured_deployment(deployment)
+                except ValueError:
+                    available = False
             if available and hasattr(backend, "validate_deployment"):
                 try:
                     for profile in deployment.profiles.values():
@@ -147,7 +158,7 @@ class FormalService:
                     available = False
             deployments[deployment.deployment_id] = {
                 **deployment.as_dict(),
-                "available": available and deployment.backend not in self._blocked_backends,
+                "available": available and deployment.backend not in self._blocked_backends and self._environment(deployment) is not None,
                 "environment_hash": self._environment(deployment),
                 "profile_config_hashes": {
                     name: deployment.profile_config_hash(profile)
@@ -264,6 +275,10 @@ class FormalService:
         backend = self.backends.get(deployment.backend)
         if backend is None or not backend.ready() or deployment.backend in self._blocked_backends:
             raise FormalError(503, "backend-unavailable", f"{deployment.backend} is not available.")
+        try:
+            deployment = self._measured_deployment(deployment)
+        except ValueError as exc:
+            raise FormalError(409, "model-mismatch", str(exc)) from exc
         validate = getattr(backend, "validate_deployment", None)
         if validate is not None:
             try:
@@ -343,6 +358,8 @@ class FormalService:
         record = self.runs.get(run_id)
         request = FormalSearchRequest.model_validate(record.request)
         backend = self.backends[record.backend]
+        if hasattr(backend, "for_run"):
+            backend = backend.for_run(record.model)
         deadline = started + allowance
         issued = False
         outcome = None
@@ -549,6 +566,11 @@ class FormalService:
                 f"Run {run_id} has used its admitted {record.admitted_max_steps} steps.",
             )
         deployment = self.registry.deployments.get(record.deployment_id)
+        if deployment is not None:
+            try:
+                deployment = self._measured_deployment(deployment)
+            except ValueError as exc:
+                raise FormalError(409, "model-mismatch", str(exc)) from exc
         profile = None if deployment is None else deployment.profiles.get(record.profile)
         if profile is None or deployment.profile_config_hash(profile) != record.profile_config_hash:
             raise FormalError(

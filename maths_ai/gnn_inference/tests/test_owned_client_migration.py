@@ -496,5 +496,15 @@ def test_port_sources_match_the_recorded_lineage_and_current_adaptations():
         if entry["path"] in expected:
             assert entry["target_base_sha256"] == expected[entry["path"]], entry["path"]
         expected[entry["path"]] = entry["sha256"]
+    # Provider changes append independently verifiable adaptation stages.
+    for stage, parent_commit in (('managed_mcts_identity', 'dc98ed22a4e1aa330c2ed28303bc75ea595a6310'),):
+        adaptation = json.loads(
+            (WIDENING_MANIFEST.parent.parent / stage / "source_manifest.json").read_text()
+        )
+        assert adaptation["target_base_commit"] == parent_commit
+        for entry in adaptation["sources"]:
+            if entry["path"] in expected:
+                assert entry["target_base_sha256"] == expected[entry["path"]], entry["path"]
+            expected[entry["path"]] = entry["sha256"]
     for path, digest in expected.items():
         assert hashlib.sha256((root / path).read_bytes()).hexdigest() == digest, path
