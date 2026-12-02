@@ -87,6 +87,17 @@ class RenderTacticCommandTests(unittest.TestCase):
     def test_bare_tactic_renders_as_its_name(self):
         self.assertEqual(render_tactic_command(_tactic("rfl")), "rfl")
 
+    def test_required_arguments_are_checked_after_rendering(self):
+        for name in ("rintro", "exact", "rw"):
+            self.assertIsNone(render_tactic_command(_tactic(name, "  ", " : ")))
+            self.assertIsNone(render_tactic_command(_tactic(name + " /- only a comment -/")))
+        for tactic in (_tactic("rintro", "⟨x, hx⟩"), _tactic("rintro ⟨x, hx⟩")):
+            self.assertEqual(render_tactic_command(tactic), "rintro ⟨x, hx⟩")
+        self.assertEqual(render_tactic_command(_tactic("exact", "h")), "exact h")
+        self.assertEqual(render_tactic_command(_tactic("rw [← h]")), "rw [← h]")
+        self.assertEqual(render_tactic_command(_tactic("rw []")), "rw []")
+        self.assertIsNone(render_tactic_command(_tactic("rw h")))
+
     def test_trailing_colons_and_blanks_are_stripped(self):
         """Arguments arrive rendered from DAG nodes, which can carry a `name :` form."""
         self.assertEqual(
@@ -129,6 +140,20 @@ def _occurrence(registry, names):
 
 
 class ExecutorRenderingTests(unittest.TestCase):
+    def test_snapshot_capacity_failure_does_not_charge_a_trial(self):
+        from maths_ai.hybrid_reasoner.execution_registry import RetentionExceeded
+        from maths_ai.hybrid_reasoner.tactic_budget import TacticAllowance
+
+        scope = _RecordingScope()
+        registry = SnapshotRegistry(scope, retire_session=scope.aclose, max_snapshots=1)
+        occurrence = _occurrence(registry, ["selected"])
+        executor = PantographExecutor(object())
+        executor.allowance = TacticAllowance(1)
+        with self.assertRaises(RetentionExceeded):
+            asyncio.run(executor.apply(registry, occurrence, "rfl"))
+        self.assertEqual(scope.commands, [])
+        self.assertEqual(executor.allowance.issued, 0)
+
     def test_the_rendered_command_runs_on_the_occurrence_goal(self):
         scope = _RecordingScope()
         registry = SnapshotRegistry(scope, retire_session=scope.aclose)

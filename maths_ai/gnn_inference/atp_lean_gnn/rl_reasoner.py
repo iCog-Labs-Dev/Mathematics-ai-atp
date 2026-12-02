@@ -58,6 +58,7 @@ from maths_ai.hybrid_reasoner.joint_inference import (
     HybridReasoner,
 )
 from maths_ai.hybrid_reasoner.proposal import ProposalSpec
+from maths_ai.hybrid_reasoner.trial_observations import render_proposal
 from maths_ai.lean_replay import LeanGoalSeed
 from pantograph_async import PantographStateError
 
@@ -420,7 +421,7 @@ class RLHybridReasoner(HybridReasoner):
             probability=math.exp(tactic_logp),
             argument_refs=refs,
         )
-        if candidate.command is None:
+        if render_proposal(candidate) is None:
             return None, action
         proposal = ProposedAction(
             candidate=candidate,

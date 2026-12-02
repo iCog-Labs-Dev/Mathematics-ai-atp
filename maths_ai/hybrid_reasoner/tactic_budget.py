@@ -39,11 +39,14 @@ class TacticAllowance:
     def exhausted(self) -> bool:
         return self.issued >= self.limit
 
-    def reserve(self) -> None:
-        """Count one command about to be issued, or refuse it when none remain."""
+    def require_remaining(self) -> None:
         if self.issued >= self.limit:
             self.refused = True
             raise TacticBudgetExhausted(self.limit)
+
+    def reserve(self) -> None:
+        """Count one command about to be issued, or refuse it when none remain."""
+        self.require_remaining()
         self.issued += 1
 
     def as_dict(self) -> dict[str, int]:

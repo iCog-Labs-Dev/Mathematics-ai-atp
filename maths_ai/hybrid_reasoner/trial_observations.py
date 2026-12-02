@@ -1,13 +1,16 @@
-"""Bounded, non-authoritative observations of commands actually sent to Lean."""
+"""Bounded diagnostics for proposal validation and issued Lean trials."""
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import json
+from collections import Counter
 from contextvars import ContextVar
 
 from pantograph_async import PantographResourceError, PantographTacticRejected
+
+from maths_ai.data_models.tactic_commands import InvalidTacticCommand, TacticInput, checked_tactic_command
 
 FORMAT = "maths-ai-mcts-trial-observations-v1"
 MAX_EXAMPLES = 16
@@ -32,11 +35,22 @@ def unavailable():
     return TrialObservations().snapshot(capture="unavailable", interrupted=True)
 
 
+def render_proposal(tactic: TacticInput) -> str | None:
+    """Check this proposal at its dispatch or decoder boundary, counting each rejected draw."""
+    try:
+        return checked_tactic_command(tactic)
+    except InvalidTacticCommand as exc:
+        observer = current.get()
+        if observer is not None:
+            observer.reject_proposal(exc)
+        return None
+
+
 class TrialObservations:
     """Keep outcome representatives, then earliest commands, without a full log.
 
     Text is clipped on arrival; the retained sample and every exported object
-    satisfy both limits. Counts concern issuance, never policy proposals.
+    satisfy both limits. Only issuance advances the trial ordinal.
     """
 
     def __init__(self):
@@ -44,6 +58,13 @@ class TrialObservations:
         self.examples = []
         self.interrupted = False
         self.proposed_total = None
+        self.validation_rejections: Counter[tuple[str, str]] = Counter()
+        self.rejection_examples = []
+
+    def reject_proposal(self, error: InvalidTacticCommand):
+        self.validation_rejections[error.tactic, error.reason] += 1
+        if len(self.rejection_examples) < MAX_EXAMPLES:
+            self.rejection_examples.append({"tactic": error.tactic, "reason": error.reason})
 
     @staticmethod
     def _select(records):
@@ -89,6 +110,15 @@ class TrialObservations:
     def snapshot(self, *, capture="complete", interrupted=False):
         examples = [dict(record) for record in self.examples] if capture != "unavailable" else []
         issued = self.issued if capture != "unavailable" else None
+        # Keys come from the renderer's finite set of tactic argument rules.
+        # Repeated draws are accounted for even when the Lean sample is full.
+        validation = None if issued is None else {
+            "total": self.validation_rejections.total(),
+            "by_tactic": [{"tactic": tactic, "reason": reason, "count": count}
+                          for (tactic, reason), count in sorted(self.validation_rejections.items())],
+            "examples": [dict(row) for row in self.rejection_examples],
+            "omitted": self.validation_rejections.total() - len(self.rejection_examples),
+        }
         while True:
             result = {
                 "format": FORMAT, "selection": "first-per-outcome-then-earliest-v1",
@@ -97,7 +127,7 @@ class TrialObservations:
                     "included": len(examples), "omitted": None if issued is None else issued - len(examples),
                     "interrupted": interrupted or self.interrupted,
                     "clipped": sum(r["command_clipped"] or r["diagnostic_clipped"] for r in examples),
-                    "proposed_total": self.proposed_total},
+                    "proposed_total": self.proposed_total, "validation_rejections": validation},
                 "examples": examples,
             }
             if len(canonical_bytes(result)) <= MAX_BYTES:

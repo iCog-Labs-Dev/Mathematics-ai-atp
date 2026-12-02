@@ -48,6 +48,7 @@ from maths_ai.hybrid_reasoner.execution_registry import (
     SnapshotRegistry,
 )
 from maths_ai.hybrid_reasoner.tactic_budget import TacticAllowance, TacticBudgetExhausted
+from maths_ai.hybrid_reasoner.trial_observations import render_proposal
 from maths_ai.hybrid_reasoner.execution_types import (
     ExecutionOccurrence,
     ObligationKey,
@@ -1554,7 +1555,7 @@ class HybridReasoner:
 
         groups: Dict[str, List[ProposedAction]] = {}
         for action in proposals:
-            command = action.command
+            command = render_proposal(action.candidate)
             if command is None:
                 self._on_unrenderable_action(node, action)
                 continue

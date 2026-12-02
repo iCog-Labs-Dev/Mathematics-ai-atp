@@ -708,9 +708,16 @@ class MCTSSearchTests(unittest.TestCase):
             selection_policy="puct", num_simulations=12, sim_batch_size=2,
         )
         result = self._prove(reasoner)
-        self.assertGreater(len(failed(result)), 0)
-        for record in failed(result):
+        rejected = [record for record in failed(result) if record.outcome == ObservationOutcome.REJECTED]
+        self.assertTrue(rejected)
+        for record in rejected:
             self.assertEqual(record.goal.expression, "B")
+        invalid = [record for record in failed(result) if record.outcome == ObservationOutcome.UNRENDERABLE]
+        self.assertTrue(invalid)
+        self.assertTrue(all(reasoner.id_to_tactic[r.action.tactic_id] == "exact" and not r.action.arguments for r in invalid))
+        counts = result.graph.trial_observations["coverage"]["validation_rejections"]
+        self.assertEqual(counts["by_tactic"], [{"tactic": "exact", "reason": "missing-term",
+                                                "count": sum(r.action.multiplicity for r in invalid)}])
         # A's QED edge is in the on-policy join table with a matching tactic.
         solved_edges = [
             eid for eid, e in result.graph.edges.items()

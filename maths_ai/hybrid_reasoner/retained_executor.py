@@ -108,10 +108,12 @@ class RetainedTacticExecutor:
             )
         index = names.index(occurrence.goal_name)
         if self.allowance is not None:
-            self.allowance.reserve()
+            self.allowance.require_remaining()
         async with registry.request(occurrence.lease) as reservation:
             try:
                 with execution_phase(holder):
+                    if self.allowance is not None:
+                        self.allowance.reserve()
                     result = await observed_apply(
                         registry.scope, state, command, goal_index=index,
                         phase="combination-replay" if holder != "operation" else "search",

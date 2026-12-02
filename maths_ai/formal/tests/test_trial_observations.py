@@ -63,6 +63,28 @@ def test_sampling_is_deterministic_bounded_and_preserves_outcome_representatives
     assert observe() == observe()
 
 
+def test_repeated_validation_rejections_keep_exact_counts_and_bounded_examples():
+    from maths_ai.data_models.proof_components import TacticCandidate
+    from maths_ai.hybrid_reasoner.trial_observations import MAX_BYTES, MAX_EXAMPLES, render_proposal
+
+    observer = TrialObservations()
+    token = current.set(observer)
+    candidate = TacticCandidate(tactic_name="rintro", arguments=[], probability=1.0)
+    try:
+        for _ in range(2 * MAX_EXAMPLES):
+            assert render_proposal(candidate) is None
+    finally:
+        current.reset(token)
+    snapshot = observer.snapshot(capture="partial", interrupted=True)
+    reasons = snapshot["coverage"]["validation_rejections"]
+    assert reasons["by_tactic"] == [{"tactic": "rintro", "reason": "missing-pattern", "count": 2 * MAX_EXAMPLES}]
+    assert reasons["total"] == 2 * MAX_EXAMPLES and reasons["omitted"] == MAX_EXAMPLES
+    assert len(reasons["examples"]) == MAX_EXAMPLES
+    assert snapshot["coverage"]["issued_total"] == 0 and not snapshot["examples"]
+    assert len(canonical_bytes(snapshot)) <= MAX_BYTES
+    assert unavailable()["coverage"]["validation_rejections"] is None
+
+
 def test_timeout_during_scope_cleanup_cannot_claim_complete_capture():
     from maths_ai.hybrid_reasoner.search_results import record_view
 
