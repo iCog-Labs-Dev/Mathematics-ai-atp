@@ -104,6 +104,29 @@ class RenderTacticCommandTests(unittest.TestCase):
             render_tactic_command(_tactic("apply", "h :", "  ")), "apply h"
         )
 
+    def test_rewrite_requires_its_own_balanced_rule_list(self):
+        for command in ("rw (occs := .pos [1])", "rw [", "rw [h)", "rw at h[0]",
+                        "rw /- [ignored] -/", "rw «not [rules]»"):
+            with self.subTest(command=command):
+                self.assertIsNone(render_tactic_command(_tactic(command)))
+        for command in ("rw[h]", "rw (config := {occs := .pos [1]}) [← h] at h₂",
+                        "rw /- ] -/ [«lemma [1»]"):
+            with self.subTest(command=command):
+                self.assertEqual(render_tactic_command(_tactic(command)), command)
+
+    def test_delimiters_in_terms_and_patterns(self):
+        for command in ("exact (", "exact (f [a)]", "rintro ⟨x, hx"):
+            self.assertIsNone(render_tactic_command(_tactic(command)))
+        for command in ('exact ("[")', 'exact (r#"a " ]"#)', "exact (']')",
+                        "exact (/- ) -/ «x [»)", "rintro ⟨x, hx⟩"):
+            self.assertEqual(render_tactic_command(_tactic(command)), command)
+
+    def test_structured_rules_preserve_escaped_identifier_components(self):
+        for name in ("«my hyp»", "Ns.«a.b [1]»", "«a.b».h'", "«x--y»"):
+            self.assertEqual(render_tactic_command(_tactic("rw", name)), f"rw [{name}]")
+        for name in ("«unclosed", "«h» tail", "h«x»", "«h», other", "h /- note -/"):
+            self.assertIsNone(render_tactic_command(_tactic("rw", name)))
+
     def test_names_with_lean_punctuation_are_usable_rules(self):
         self.assertEqual(render_tactic_command(_tactic("rw", "h'")), "rw [h']")
         self.assertEqual(render_tactic_command(_tactic("rw", "α")), "rw [α]")

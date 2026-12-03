@@ -1,0 +1,30 @@
+{
+  "target_base_commit": "c3a3b7e7f68dd3bf5db36d03cb304416855f6448",
+  "sources": [
+    {
+      "path": "maths_ai/data_models/tactic_commands.py",
+      "target_base_sha256": "e8c78db0c6118509618ca261a81f599b85fe8a9c01b5618ad3c3d20095d03160",
+      "sha256": "541fa10e9dac481a7e6c10e04cc122cd4a03c5eecead791264b4558140789e60"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_mcts_tactic_validation.py",
+      "target_base_sha256": "5deaeaed9a921aad7c150fbc5f58aafea54650d2677a2e612f5de9016cd2aaaa",
+      "sha256": "c05ee78c91ef5dd3b83236f32af27e7ba9d5e7d4ce74e696d1eba0d38fbdceba"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_owned_client_migration.py",
+      "target_base_sha256": "e6b1e4bf4161cb2851a6e9df89cf09a2e81b4c777df0035367d04920c86795a1",
+      "sha256": "c45ceed435e8a23248b52a4b3c814636e0c142fa45b6d3714f974433c2d923ba"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_tactic_rendering.py",
+      "target_base_sha256": "c88740fc09f5517fb7b7ca85e8f57deecd156045654a58ac0dd809390cd1ada1",
+      "sha256": "4d4a487d9432c9af76b4fbb357f2b3d37e25cb65354ac5e861a70ce99f5f77e8"
+    },
+    {
+      "path": "maths_ai/lean_replay/lexer.py",
+      "target_base_sha256": "a73ded2977c40d8242b9dc41cbfa020448483b867f6a1e11b238f05e53891240",
+      "sha256": "e867336f0d7bd84c7e6b2e059a25454a9f1c04d9df45980cf40cdb9447b6ec25"
+    }
+  ]
+}

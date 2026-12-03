@@ -9,6 +9,7 @@ the dagger and superscript digits are accepted as name characters here.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 
 OPEN = {"(": ")", "[": "]", "{": "}", "⦃": "⦄", "⟨": "⟩", "⟦": "⟧", "⌊": "⌋", "⌈": "⌉"}
 CLOSE = {value: key for key, value in OPEN.items()}
@@ -16,6 +17,7 @@ SUPERSCRIPT_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 SUBSCRIPTS = "₀₁₂₃₄₅₆₇₈₉ₐₑₒₓₔₕₖₗₘₙₚₛₜᵢᵣᵤᵥⱼ"
 INACCESSIBLE_MARK = "✝"
 TURNSTILES = ("⊢", "|-")
+_RAW_STRING_START = re.compile(r'r(#*)"')
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,13 @@ def tokenize(text: str) -> list[Token]:
             index = length if end < 0 else end
         elif text.startswith("/-", index):
             index = _skip_block_comment(text, index)
+        elif char == "r" and (raw := _RAW_STRING_START.match(text, index)):
+            closing = '"' + raw[1]
+            end = text.find(closing, raw.end())
+            if end < 0:
+                raise LexError("Unterminated raw string literal.", start)
+            index = end + len(closing)
+            tokens.append(Token("string", text[start:index], start, index))
         elif char == '"':
             index += 1
             while index < length and text[index] != '"':

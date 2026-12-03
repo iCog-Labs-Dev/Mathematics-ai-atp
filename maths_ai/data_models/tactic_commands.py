@@ -1,8 +1,9 @@
 """Lean command rendering shared by policy identities and execution."""
 
+import re
 from typing import Protocol, Sequence
 
-from maths_ai.lean_replay.lexer import LexError, tokenize
+from maths_ai.lean_replay.lexer import LexError, Token, check_balanced, tokenize
 
 
 class TacticInput(Protocol):
@@ -11,16 +12,17 @@ class TacticInput(Protocol):
 
 
 def _is_lean_identifier(value: str) -> bool:
-    parts = value.split(".")
+    # A whole escaped name component may contain dots, spaces and punctuation.
+    # Substitute only for this check, keeping the original text for dispatch.
+    parts = re.sub(r"(^|\.)«[^»]*»(?=\.|$)", r"\1_", value).split(".")
     return bool(parts) and all(
         bool(core := part.rstrip("'!?")) and core.isidentifier()
         for part in parts
     )
 
 
-_BRACKET_REQUIRED_TACTICS = frozenset({
-    "rw", "rwa", "rewrite", "simp_rw", "simp only", "erw",
-})
+_REWRITE_TACTICS = frozenset({"rw", "rwa", "rewrite", "simp_rw", "erw"})
+_BRACKET_REQUIRED_TACTICS = _REWRITE_TACTICS | {"simp only"}
 _BRACKET_OPTIONAL_TACTICS = frozenset({
     "simp", "simpa", "field_simp", "norm_num", "linarith", "nlinarith", "aesop",
 })
@@ -37,6 +39,19 @@ class InvalidTacticCommand(ValueError):
         self.reason = reason
 
 
+def _has_rewrite_rule_list(arguments: list[Token]) -> bool:
+    """Lean accepts parenthesized configuration before the bracketed rules."""
+    depth = 0
+    for token in arguments:
+        if depth == 0 and token.text != "(":
+            return token.text == "["
+        if token.kind == "open":
+            depth += 1
+        elif token.kind == "close":
+            depth -= 1
+    return False
+
+
 def checked_tactic_command(tactic: TacticInput) -> str:
     """Render once, checking mandatory arguments on the resulting Lean text."""
     name = tactic.tactic_name.strip()
@@ -50,23 +65,31 @@ def checked_tactic_command(tactic: TacticInput) -> str:
         if any(not _is_lean_identifier(arg) for arg in arguments):
             raise InvalidTacticCommand(name, "invalid-rule-reference")
         if arguments:
-            return f"{name} [{', '.join(arguments)}]"
+            arguments = [f"[{', '.join(arguments)}]"]
 
     command = " ".join([name, *arguments])
-    # Providers may supply an already rendered command in tactic_name. Ignore
-    # trivia for the arity check, but send the original binder or term text.
-    shape = " ".join(command.split())
-    if "--" in command or "/-" in command:
-        try:
-            shape = " ".join(t.text for t in tokenize(command) if t.kind != "newline")
-        except LexError:
-            pass  # Lean owns syntax and elaboration errors beyond argument presence.
-    if shape in _REQUIRED_ARGUMENT:
-        raise InvalidTacticCommand(shape, _REQUIRED_ARGUMENT[shape])
-    # Structured rules above already have brackets. A pre-rendered rewrite
-    # may also contain options, a location or a reverse rule inside its list.
-    family = shape.partition(" ")[0]
-    if family in _BRACKET_REQUIRED_TACTICS and "[" not in shape:
+    try:
+        tokens = [token for token in tokenize(command) if token.kind != "newline"]
+    except LexError as exc:
+        head = re.match(r"[\w'.!?]+", command)
+        if head and head[0] in _REQUIRED_ARGUMENT:
+            raise InvalidTacticCommand(head[0], "incomplete-argument") from exc
+        return command
+    if not tokens:
+        raise InvalidTacticCommand("", "missing-tactic")
+    family = tokens[0].text
+    operands = tokens[1:]
+    if family == "simp" and operands and operands[0].text == "only":
+        family, operands = "simp only", operands[1:]
+    if family not in _REQUIRED_ARGUMENT:
+        return command
+    if not operands:
+        raise InvalidTacticCommand(family, _REQUIRED_ARGUMENT[family])
+    try:
+        check_balanced(operands)
+    except LexError as exc:
+        raise InvalidTacticCommand(family, "unbalanced-delimiters") from exc
+    if family in _REWRITE_TACTICS and not _has_rewrite_rule_list(operands):
         raise InvalidTacticCommand(family, "missing-rule-list")
     return command
 
