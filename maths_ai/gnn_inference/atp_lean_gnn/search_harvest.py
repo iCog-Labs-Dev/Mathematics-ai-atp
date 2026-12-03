@@ -305,6 +305,7 @@ def compute_backups(
         # A ready root whose recipes did not certify is unresolved, not a failure.
         and not graph.has_candidate()
         and not graph.root.has_holes
+        and not graph.root.only_unrenderable_proposals
         and execution.get("last_replay") is None
         and not any(
             node.closure_reason in UNOBSERVED_CLOSURES

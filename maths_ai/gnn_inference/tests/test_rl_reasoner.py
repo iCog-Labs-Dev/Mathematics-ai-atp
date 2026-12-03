@@ -16,6 +16,7 @@ from maths_ai.lean_replay import seed_from_text
 from maths_ai.hybrid_reasoner.execution_types import ExecutionOccurrence
 from maths_ai.hybrid_reasoner.execution_registry import LeaseKind, SnapshotRegistry
 from maths_ai.hybrid_reasoner.hypergraph import (
+    BackupValue,
     NodeClosureReason,
     ProofHypergraph,
     SearchEndReason,
@@ -52,7 +53,7 @@ from maths_ai.gnn_inference.atp_lean_gnn.pln_rl_training import (
     train_step_onpolicy,
 )
 from maths_ai.gnn_inference.atp_lean_gnn.rl_reasoner import RLHybridReasoner
-from maths_ai.gnn_inference.atp_lean_gnn.search_harvest import extract_transitions
+from maths_ai.gnn_inference.atp_lean_gnn.search_harvest import compute_backups, extract_transitions
 from maths_ai.hybrid_reasoner.proposal import ProposalSpec
 
 SAMPLE = ProposalSpec(mode="sample", seed=0)
@@ -545,6 +546,36 @@ class MCTSSearchTests(unittest.TestCase):
 
     def _prove(self, reasoner):
         return asyncio.run(reasoner.prove(SEED, proposal=SAMPLE))
+
+    def test_bare_exact_from_actor_leaves_root_open_at_each_proposal_limit(self):
+        def bare_exact(_batch, counts, **kwargs):
+            draws = sum(counts)
+            sample = replace(_local_sample([0] * draws), arguments=((),) * draws)
+            return sample, torch.zeros(draws, dtype=torch.long)  # every draw is for the root
+
+        for policy, mode, settings, expected_draws, end_reason in (
+            ("legacy", "sample", {}, 1, SearchEndReason.NO_VALID_PROPOSALS),
+            ("puct", "greedy", {"num_simulations": 8}, 1, SearchEndReason.NO_VALID_PROPOSALS),
+            ("puct", "sample", {"num_simulations": 20, "widening_max_draws": 3}, 3,
+             SearchEndReason.NO_VALID_PROPOSALS),
+            ("puct", "sample", {"num_simulations": 1}, 1, SearchEndReason.NUM_SIMULATIONS),
+        ):
+            with self.subTest(policy=policy, mode=mode, settings=settings):
+                executor = _QEDExecutor()
+                reasoner, model, _ = _make_reasoner(executor, top_k=1, selection_policy=policy, **settings)
+                model.propose_actions = bare_exact
+                result = asyncio.run(reasoner.prove(SEED, proposal=ProposalSpec(mode, seed=0)))
+                graph = result.graph
+                self.assertEqual(executor.calls, [])
+                self.assertEqual(graph.frontier(), [graph.root])
+                self.assertFalse(graph.root.exhausted)
+                self.assertEqual(graph.end_reason, end_reason)
+                self.assertEqual(graph.root.proposal_draws, expected_draws)
+                counts = graph.trial_observations["coverage"]["validation_rejections"]
+                self.assertEqual(counts["by_tactic"], [
+                    {"tactic": "exact", "reason": "missing-term", "count": expected_draws}
+                ])
+                self.assertEqual(compute_backups(graph).node_targets[graph.root_id], BackupValue.unknown())
 
     def test_default_legacy_loop_never_touches_visit_stats(self):
         # selection_policy="legacy" (default): the best-first loop runs

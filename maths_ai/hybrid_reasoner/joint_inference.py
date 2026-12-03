@@ -633,12 +633,11 @@ class HybridReasoner:
             if not self._within_deadline(deadline):
                 graph.end_reason = SearchEndReason.DEADLINE
                 break
-            frontier = graph.frontier()
-            if not frontier:
-                graph.end_reason = SearchEndReason.FRONTIER_EMPTY
+            node = next((n for n in graph.frontier() if self._source_has_work(n)), None)
+            if node is None:
+                graph.end_reason = self._frontier_end_reason(graph)
                 break
             loop_count += 1
-            node = frontier[0]
             print(f"\n=== Loop {loop_count}: expanding node {node.id} (depth {node.depth}) | goal: {node.goal.expression} ===")
             await self._expand(graph, node)
             if not self._stopped(graph):
@@ -876,17 +875,26 @@ class HybridReasoner:
         elif not self._within_deadline(deadline):
             graph.end_reason = SearchEndReason.DEADLINE
         else:
-            graph.end_reason = SearchEndReason.FRONTIER_EMPTY
+            graph.end_reason = self._frontier_end_reason(graph)
+
+    @staticmethod
+    def _frontier_end_reason(graph: ProofHypergraph) -> SearchEndReason:
+        if any(node.only_unrenderable_proposals for node in graph.frontier()):
+            return SearchEndReason.NO_VALID_PROPOSALS
+        return SearchEndReason.FRONTIER_EMPTY
+
+    def _proposal_limit_reached(self, node: ProofNode) -> bool:
+        if self.widening is None or self._proposal_source_is_finite():
+            return node.proposal_rounds > 0
+        return self.widening.exhausted(
+            attempted=node.attempted_commands, draws=node.proposal_draws
+        )
 
     def _source_has_work(self, node: ProofNode) -> bool:
         """Whether more proposals remain, independently of recipe readiness."""
-        if node.exhausted or node.status == NodeStatus.DEAD:
+        if node.exhausted or node.status == NodeStatus.DEAD or self._proposal_limit_reached(node):
             return False
-        if self.widening is None:
-            return node.status == NodeStatus.OPEN
-        return not self.widening.exhausted(
-            attempted=node.attempted_commands, draws=node.proposal_draws
-        )
+        return self.widening is not None or node.status == NodeStatus.OPEN
 
     def _has_search_work(
         self, graph: ProofHypergraph, node_id: int,
@@ -1189,18 +1197,21 @@ class HybridReasoner:
     ) -> None:
         """Account one finished round and close the source only if it is spent.
 
-        Best-first and finite providers close after their one round, with
-        ``closure``. A widening source closes when a hard bound is reached;
-        otherwise it stays open, and a node whose known edges all failed is
-        not dead yet.
+        A finite source gets one round. A widening source can try again up
+        to its hard bounds. If only unrenderable proposals were available,
+        that limit stops scheduling without closing the goal.
         """
         node.proposal_rounds += 1
         node.proposal_draws += draws
-        if self.widening is None or self._proposal_source_is_finite():
+        if not self._proposal_limit_reached(node):
+            graph.settle_proposal_round(node.id)
+        elif node.only_unrenderable_proposals:
+            node.note = "no renderable candidate tactic"
+        elif self.widening is None or self._proposal_source_is_finite():
             if note:
                 print(f"  [Node {node.id} EXHAUSTED] {note}")
             graph.mark_node_exhausted(node.id, reason=closure, note=note)
-        elif self.widening.exhausted(attempted=node.attempted_commands, draws=node.proposal_draws):
+        else:
             graph.mark_node_exhausted(
                 node.id,
                 reason=NodeClosureReason.WIDENING_BOUND,
@@ -1209,8 +1220,6 @@ class HybridReasoner:
                     f"{node.proposal_draws} draws)"
                 ),
             )
-        else:
-            graph.settle_proposal_round(node.id)
 
     @staticmethod
     def _release_virtual_losses(graph: ProofHypergraph, simulation: "_Simulation") -> None:
@@ -1220,7 +1229,7 @@ class HybridReasoner:
 
     @staticmethod
     def _failure_backup(node: ProofNode) -> BackupValue:
-        if node.closure_reason in UNOBSERVED_CLOSURES:
+        if node.status != NodeStatus.DEAD or node.closure_reason in UNOBSERVED_CLOSURES:
             return BackupValue.unknown()
         return BackupValue.valid(0.0, BackupSource.SEARCH_FAILURE)
 
@@ -1293,6 +1302,8 @@ class HybridReasoner:
                         for eid in node.outgoing_edge_ids
                     ):
                         backup = BackupValue.unknown()
+                elif node.only_unrenderable_proposals:
+                    backup = BackupValue.unknown()
                 else:
                     estimate = min(1.0, max(0.0, self._leaf_value(node)))
                     backup = BackupValue.valid(
@@ -1557,6 +1568,7 @@ class HybridReasoner:
         for action in proposals:
             command = render_proposal(action.candidate)
             if command is None:
+                node.had_unrenderable_proposals = True
                 self._on_unrenderable_action(node, action)
                 continue
             groups.setdefault(command, []).append(action)

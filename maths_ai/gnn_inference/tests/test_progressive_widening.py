@@ -186,6 +186,27 @@ class GenericProviderTests(unittest.TestCase):
 
 
 class WideningSearchTests(unittest.TestCase):
+    def test_invalid_draw_can_be_followed_by_a_valid_round(self):
+        graph, _, executor = search({GOAL_EXPR: [["exact"], ["good"]]}, {"good": []})
+        self.assertEqual(executor.calls, ["good"])
+        self.assertTrue(graph.is_solved())
+        self.assertEqual(graph.root.proposal_rounds, 2)
+
+    def test_invalid_leaf_preserves_its_frontier_and_an_alternative_can_solve(self):
+        graph, _, executor = search(
+            {GOAL_EXPR: [["left", "right"]], "A": [["exact"]], "B": [["done"]]},
+            {"left": ["A"], "right": ["B"], "done": []},
+            widening_max_draws=2,
+        )
+        self.assertTrue(graph.is_solved())
+        self.assertEqual(executor.calls, ["left", "right", "done"])
+        leaf, = graph.frontier()
+        self.assertEqual(leaf.goal.expression, "A")
+        self.assertEqual(leaf.proposal_rounds, 1)
+        stats = graph.edges[leaf.incoming_edge_id].visit_stats
+        self.assertGreater(stats.N, 0)
+        self.assertEqual(stats.N_v, 0)
+
     def test_a_later_round_adds_the_solving_action_to_a_rejected_node(self):
         graph, reasoner, executor = search(
             {GOAL_EXPR: [["bad"], ["bad", "good"]]},

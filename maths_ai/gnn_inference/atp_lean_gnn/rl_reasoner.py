@@ -249,6 +249,9 @@ class RLHybridReasoner(HybridReasoner):
         candidates: List[List[ProposedAction]] = [[] for _ in nodes]
         for position, index in enumerate(order):
             candidates[index] = proposed[position]
+            node = nodes[index]
+            if self._pending[node.id].unrenderable:
+                node.had_unrenderable_proposals = True
         return candidates
 
     def _predict_next_tactics_batch(

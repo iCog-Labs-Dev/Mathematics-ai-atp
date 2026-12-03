@@ -62,6 +62,7 @@ _MCTS_END_REASONS = {
     "num_simulations": "simulation-budget",
     "deadline": "deadline",
     "frontier_empty": "frontier-exhausted",
+    "no_valid_proposals": "frontier-exhausted",
     "root_dead": "alternatives-exhausted",
     "resource_limit": "lean-resource",
     "external_abort": "crash",

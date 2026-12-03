@@ -105,6 +105,7 @@ class SearchEndReason(str, Enum):
     NUM_SIMULATIONS = "num_simulations"
     DEADLINE = "deadline"
     FRONTIER_EMPTY = "frontier_empty"
+    NO_VALID_PROPOSALS = "no_valid_proposals"
     EXTERNAL_ABORT = "external_abort"
     RESOURCE_LIMIT = "resource_limit"
     STEP_BUDGET = "step_budget"
@@ -199,6 +200,7 @@ class ProofNode:
     occurrence: Optional[ExecutionOccurrence] = field(default=None, repr=False, compare=False)
     # Set when the node searches a replay continuation's actual obligation.
     continuation_of: Optional[int] = None
+    had_unrenderable_proposals: bool = False
 
     def __post_init__(self) -> None:
         self.combined_rank = self.local_score
@@ -213,6 +215,11 @@ class ProofNode:
     def attempted_commands(self) -> int:
         """Distinct commands with a checked outcome at this node."""
         return len(self.command_outcomes)
+
+    @property
+    def only_unrenderable_proposals(self) -> bool:
+        """The provider proposed actions here, but none reached Lean."""
+        return self.had_unrenderable_proposals and not self.command_outcomes
 
     @property
     def local_score(self) -> float:

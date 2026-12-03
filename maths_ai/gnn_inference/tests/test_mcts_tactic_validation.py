@@ -4,8 +4,11 @@ import asyncio
 import pytest
 
 from maths_ai.formal.backends import mcts_outcome
+from maths_ai.gnn_inference.atp_lean_gnn.search_harvest import compute_backups
 from maths_ai.gnn_inference.tests.snapshot_fake import Spec, Step
 from maths_ai.gnn_inference.tests.test_retained_search import _Client
+from maths_ai.hybrid_reasoner.hypergraph import BackupValue, NodeStatus
+from maths_ai.hybrid_reasoner.joint_inference import HybridReasoner
 from maths_ai.hybrid_reasoner.mcts_diagnostics import ScriptedSearchReasoner, scripted_action
 from maths_ai.hybrid_reasoner.pantograph_model_sexpr import create_model_sexpr_client
 from maths_ai.hybrid_reasoner.search_results import graph_view
@@ -46,7 +49,11 @@ async def check_search(client):
 
     graph, trials, validation = await search(client, GOAL, ["rintro", "exact", "rw", "rintro"], 2)
     assert not trials and graph.execution["tactic_steps_issued"] == 1
-    assert not graph.is_solved() and not graph.has_candidate() and not graph.edges
+    assert graph.root.status == NodeStatus.OPEN and not graph.root.exhausted
+    assert graph.frontier() == [graph.root] and not graph.edges
+    assert graph.end_reason.value == "no_valid_proposals"
+    assert HybridReasoner._failure_backup(graph.root) == BackupValue.unknown()
+    assert compute_backups(graph).node_targets[graph.root_id] == BackupValue.unknown()
     assert not graph.root.command_outcomes and graph.root.proposal_rounds == 1
     assert validation["total"] == 4 and validation["omitted"] == 0
     assert [row["tactic"] for row in validation["examples"]] == ["rintro", "exact", "rw", "rintro"]
@@ -56,9 +63,10 @@ async def check_search(client):
         {"tactic": "rw", "reason": "missing-rule", "count": 1},
     ]
 
-    graph, trials, validation = await search(client, "(0 : Nat) = 0", ["exact Nat.succ", "rfl"], 8)
+    graph, trials, validation = await search(client, "(0 : Nat) = 0", ["exact", "exact Nat.succ", "rfl"], 8)
     assert trials == [("exact Nat.succ", "rejected"), ("rfl", "accepted")]
-    assert validation["total"] == 0 and not validation["examples"] and graph.is_solved()
+    assert validation["examples"] == [{"tactic": "exact", "reason": "missing-term"}]
+    assert validation["total"] == 1 and graph.is_solved()
 
 
 def test_puct_argument_validation():

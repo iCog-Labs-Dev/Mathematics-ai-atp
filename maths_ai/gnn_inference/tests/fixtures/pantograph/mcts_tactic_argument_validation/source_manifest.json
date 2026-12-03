@@ -1,0 +1,80 @@
+{
+  "target_base_commit": "4ab0dcf83642e2b74657faf532d2c777f9149116",
+  "sources": [
+    {
+      "path": "maths_ai/data_models/tactic_commands.py",
+      "target_base_sha256": "5fc26c92d6d32f74f440bd8a30a89e4b3d3b40af24fa152db8d70a014d2d5eab",
+      "sha256": "e8c78db0c6118509618ca261a81f599b85fe8a9c01b5618ad3c3d20095d03160"
+    },
+    {
+      "path": "maths_ai/formal/backends.py",
+      "target_base_sha256": "74c63babfffe317d5a16b63b44d1b08f67b235999f2a2bb2007695ca2aab26b2",
+      "sha256": "0c718c5be903468cd965369e63f2e623b9159ddddd082a1a70828c58bc7e8c46"
+    },
+    {
+      "path": "maths_ai/formal/tests/test_trial_observations.py",
+      "target_base_sha256": "4a8a9e82e43cfe93bfe188b432437bd1ebe4d2a3b2a93652acb5ba7a6c7a9a24",
+      "sha256": "149c15e4d4b46330eab0621df9100349ea1bac22aae5d81bd0e0286e37c5d426"
+    },
+    {
+      "path": "maths_ai/gnn_inference/atp_lean_gnn/rl_reasoner.py",
+      "target_base_sha256": "aed7f58389aa822ec1bca97c7bca8b49f6bf934ec1e0ae985d6e6e1909c91e1e",
+      "sha256": "2bcb919bbd487ae98308c8bf8f27824da0c5511dc780defb94f7894003fec53e"
+    },
+    {
+      "path": "maths_ai/gnn_inference/atp_lean_gnn/search_harvest.py",
+      "target_base_sha256": "fe0fa84c6a09121de1a7df505a685e4073724616b7dc8213df776cbb02754261",
+      "sha256": "9153f5546574439fbcdd807cd76ce33d46c6469335695f718481f5a380e15068"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_mcts_tactic_validation.py",
+      "target_base_sha256": null,
+      "sha256": "5deaeaed9a921aad7c150fbc5f58aafea54650d2677a2e612f5de9016cd2aaaa"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_owned_client_migration.py",
+      "target_base_sha256": "a86a663c17150262051e39787b71ce2cf2feef073a9562039285892e7e0e9e9e",
+      "sha256": "e6b1e4bf4161cb2851a6e9df89cf09a2e81b4c777df0035367d04920c86795a1"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_progressive_widening.py",
+      "target_base_sha256": "a0933062c476d99c0b900bf356e366428427515325d564d2e5e545b1725b7731",
+      "sha256": "9638d999dd661aa6df70dde729b044ac6a56f99600079bca32415997d8786a7c"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_rl_reasoner.py",
+      "target_base_sha256": "0e9de287f4277f200fd5e7241de0ac5f0f5226cef6c660bf74e9cfaa8f9e8833",
+      "sha256": "72caea135d2ff4e1c6b77b3c1040abb656346301b9bb532c21daf38050d36fc6"
+    },
+    {
+      "path": "maths_ai/gnn_inference/tests/test_tactic_rendering.py",
+      "target_base_sha256": "7ef119533433be405af54d13763d3ff2373b0db4755302bc7c80fc6835bb0a8a",
+      "sha256": "c88740fc09f5517fb7b7ca85e8f57deecd156045654a58ac0dd809390cd1ada1"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/hypergraph.py",
+      "target_base_sha256": "c36df262339ead990c60ae7a2ed8df279db6d6205a2d43b83a34205be731e4db",
+      "sha256": "8d331888f845c482707e269cdc8da7072e568b39f2852e9cc3b22fd592f33fc5"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/joint_inference.py",
+      "target_base_sha256": "b7dd57bce73b26bdac1c26fdf0e8501aa8002b437a953a342082843a3ee001dd",
+      "sha256": "bd508690b1a25b60da3d9abf245da35293a42b222b397e538afe3eef60bf8ae0"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/retained_executor.py",
+      "target_base_sha256": "d29bb8d807eaf76076e9f922a36535efc729ecc46809f884060e513a7b5be427",
+      "sha256": "6c421ba52bbfcd6bb25a4c9f31f25cf5b0c11e2af8de78c19df0bb891467bb4b"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/tactic_budget.py",
+      "target_base_sha256": "ee76c8e8b2c3d307e7e703dda7fef0a2b0dcfcc267d3d3d761b8c5054bc235ee",
+      "sha256": "b261430dbdc0c953180088e56d56192a7cf4ff89248d5e0c97f5752f1a828957"
+    },
+    {
+      "path": "maths_ai/hybrid_reasoner/trial_observations.py",
+      "target_base_sha256": "09e8ef7bb34286b1d4ca76e7fbfb17a597fe15ad8f3efd480c9cdaffe25b18b1",
+      "sha256": "b2e23454eb9cd5e54f1ecf8e13f1612f3ff9b7dd7327febd8fbfd96120a3170d"
+    }
+  ]
+}
