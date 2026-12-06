@@ -68,7 +68,8 @@ def test_a_certified_proof_and_its_settings(tmp_path):
     with _client(tmp_path) as client:
         readiness = _wait_ready(client)
         assert readiness["ready"] and readiness["provenance"] == {
-            "checkpoint": "fake", "workers": 1, "formal_environment": FAKE_FORMAL_ENVIRONMENT,
+            "checkpoint": "fake", "checkpoint_sha256": "a" * 64,
+            "workers": 1, "formal_environment": FAKE_FORMAL_ENVIRONMENT,
         }
         response = client.post("/prove", json={"backend": "mcts-actor-critic", 
             "goal": "proved", "hypotheses": ["p : Prop"], "search_profile": "puct",
