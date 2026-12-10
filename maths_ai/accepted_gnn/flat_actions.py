@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import json
 import re
 
+from maths_ai.gnn_inference.atp_lean_gnn.labels import get_tactic_arity
+
 
 class RenderError(ValueError):
     pass
@@ -111,11 +113,22 @@ def resolve_references(references, local_context):
     return arguments
 
 
+def validate_flat_tactic_command(command):
+    if not isinstance(command, str) or not command.strip():
+        raise RenderError("empty_tactic")
+    parts = command.strip().split(maxsplit=1)
+    tactic = parts[0]
+    if get_tactic_arity(tactic) > 0 and len(parts) == 1 and tactic != "intro":
+        raise RenderError("missing_required_arguments")
+
+
 def render_flat_action(tactic, references, local_context, *, max_args=3):
     if not tactic or len(tactic.split()) != 1 or any(char in tactic for char in "[](){};,"):
         raise RenderError("unsupported tactic name")
     if tactic in {"sorry", "admit"}:
         raise RenderError("proof placeholder is not an executable proof action")
+    if get_tactic_arity(tactic) > 0 and tactic != "intro" and not references:
+        raise RenderError("missing_required_arguments")
     if len(references) > max_args:
         raise RenderError("over_decoder_budget")
     _, reason = flat_reference_syntax(tactic + (" x" if references else ""))

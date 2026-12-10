@@ -8,6 +8,7 @@ import json
 import math
 import time
 
+from .flat_actions import RenderError, validate_flat_tactic_command
 from maths_ai.gnn_inference.atp_lean_gnn.native_session import LiveStateError, TacticFailure
 from maths_ai.gnn_inference.atp_lean_gnn.proof_tasks import checked_header
 from maths_ai.hybrid_reasoner.tactic_budget import TacticBudgetExhausted
@@ -54,6 +55,7 @@ async def search_gnn(policy, session, header, verifier, *, budget=None, checkpoi
         "retrieval_text_policy": "live_pretty_fields_v1", "status": "running", "proof_verified": False,
         "model_calls": 0, "model_responses": 0, "tactic_trials": 0, "model_seconds": 0.0,
         "nodes": [], "expansions": [], "trials": [], "verifications": [], "accepted_path": [],
+        "rejected_commands": [], "malformed_proposals": 0, "replacement_proposals": 0,
         "pruned_depth": 0, "duplicate_candidates": 0, "frontier_size": 0}
     frontier, snapshots = [], {}
     sequence, call_limited = 0, False
@@ -91,9 +93,26 @@ async def search_gnn(policy, session, header, verifier, *, budget=None, checkpoi
         finally:
             report["model_seconds"] += time.monotonic() - model_started
         expansion["rejected"] = prediction.rejected
+        for rejection in prediction.rejected:
+            if rejection.get("reason") == "missing_required_arguments":
+                report["malformed_proposals"] += 1
+                report["rejected_commands"].append({
+                    "node": identity,
+                    "command": rejection.get("command", rejection.get("tactic", "")),
+                    "reason": rejection["reason"],
+                })
         report["model_responses"] += 1
         seen = set()
         for candidate in prediction.candidates:
+            try:
+                validate_flat_tactic_command(candidate.code)
+            except RenderError as error:
+                report["malformed_proposals"] += 1
+                report["rejected_commands"].append({
+                    "node": identity, "command": candidate.code, "reason": str(error),
+                })
+                expansion["rejected"].append({"tactic": candidate.tactic, "command": candidate.code, "reason": str(error)})
+                continue
             score = candidate.log_probability
             if not math.isfinite(score) or score > 0:
                 expansion["rejected"].append({"tactic": candidate.tactic, "reason": "invalid_log_probability"})
@@ -128,6 +147,7 @@ async def search_gnn(policy, session, header, verifier, *, budget=None, checkpoi
                 break
             cost, _, parent, candidate = heapq.heappop(frontier)
             report["tactic_trials"] += 1
+            report["replacement_proposals"] += 1
             trial = {"parent": parent, "code": candidate.code, "path_cost": cost, "status": "pending"}
             report["trials"].append(trial)
             save()
