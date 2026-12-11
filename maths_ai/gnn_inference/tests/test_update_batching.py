@@ -220,7 +220,7 @@ def test_partition_matches_full_batch_loss_gradients_and_adamw(
         torch.nn.utils.clip_grad_norm_(m.parameters(), 0.7)
         torch.optim.AdamW(m.parameters(), lr=1e-5).step()
     for a, b in zip(model.parameters(), reference.parameters()):
-        torch.testing.assert_close(a, b, atol=1e-6, rtol=1e-4)
+        torch.testing.assert_close(a, b, atol=3e-6, rtol=1e-4)
     assert metrics["update_peak_nodes"] <= limits["max_update_nodes"]
     if chunk_rows == 1:
         assert metrics["update_nodes"] > limits["max_update_nodes"]

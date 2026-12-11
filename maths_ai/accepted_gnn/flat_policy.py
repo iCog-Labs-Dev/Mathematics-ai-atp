@@ -132,7 +132,7 @@ class LiveJointPolicy:
                         refs.append(FlatReference("library", self.library_names[arg.stable_id]))
                 code = render_flat_action(tactic, refs, context, max_args=policy.pointer.max_args)
             except RenderError as error:
-                rejected.append({"tactic": tactic, "reason": str(error)})
+                rejected.append({"tactic": tactic, "command": tactic, "reason": str(error)})
                 continue
             hidden = initial_decoder_state(policy, state, tactic_id)
             score = tactic_logps[tactic_id] + F.log_softmax(argument_count_logits(policy, hidden), dim=0)[len(action.arguments)]
