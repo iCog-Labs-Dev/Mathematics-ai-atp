@@ -98,7 +98,7 @@ TACTIC_ARITY: dict[str, int] = {
     "let": 2,
     "set": 1,
     "rcases": 1,
-    "rintro": 1,
+    "rintro": 0,
     "simp?": 0,
     "exact?": 0,
     "apply?": 0,

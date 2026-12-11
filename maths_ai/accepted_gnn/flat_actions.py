@@ -23,6 +23,10 @@ _LIST_TACTICS = {"rw", "rewrite", "rwa", "erw", "erewrite", "simp", "simp_rw", "
                  "dsimp", "norm_num", "rw_mod_cast", "field_simp", "linarith", "nlinarith"}
 
 
+def _requires_flat_arguments(tactic):
+    return tactic == "rintro" or get_tactic_arity(tactic) > 0
+
+
 def flat_reference_syntax(raw):
     parts = raw.strip().split(maxsplit=1)
     if not parts:
@@ -118,7 +122,7 @@ def validate_flat_tactic_command(command):
         raise RenderError("empty_tactic")
     parts = command.strip().split(maxsplit=1)
     tactic = parts[0]
-    if get_tactic_arity(tactic) > 0 and len(parts) == 1 and tactic != "intro":
+    if _requires_flat_arguments(tactic) and len(parts) == 1 and tactic != "intro":
         raise RenderError("missing_required_arguments")
 
 
@@ -127,7 +131,7 @@ def render_flat_action(tactic, references, local_context, *, max_args=3):
         raise RenderError("unsupported tactic name")
     if tactic in {"sorry", "admit"}:
         raise RenderError("proof placeholder is not an executable proof action")
-    if get_tactic_arity(tactic) > 0 and tactic != "intro" and not references:
+    if _requires_flat_arguments(tactic) and tactic != "intro" and not references:
         raise RenderError("missing_required_arguments")
     if len(references) > max_args:
         raise RenderError("over_decoder_budget")
